@@ -1,0 +1,243 @@
+{
+  "name": "[FlowDesk] Tag 02 · Startpunkt FlowDesk-Sichtfenster & SLA-Brücke",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Tag 02 · Vom n8n-Regelwerk zum getesteten FlowDesk-Backend\n1. Starte heute erstmals deinen GitHub Codespace in 3 Einzel-Terminals (`make mock`, `make api-py` oder `make api-ts`, `make web`).\n2. Führe im Codespace `make n8n-url` aus und trage deine `https://<codespace>-8000.app.github.dev`-URL in **Konfiguration → `flowdesk_url`** ein (`http://localhost:8000` ist der Platzhalter).\n3. Teste `GET /health`, verbinde danach `GET /api/uebersicht` sowie `POST /api/anfragen/ANF-3001/sla-bewerten` und vergleiche das Ergebnis mit deiner Tag-01-n8n-Logik (danach `make n8n-privat`).",
+        "height": 316,
+        "width": 600
+      },
+      "id": "aae8882e-b04e-4cf5-92f9-64983a6612e3",
+      "name": "Hinweis Tag 02",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        -208
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3343e108-7007-42aa-8e9f-f3c64dcb665f",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "63617a46-64c2-56b6-b250-523384756f6e",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "32baed0d-0e13-5a80-b014-6146fde0adc4",
+              "name": "anfrage_id",
+              "value": "ANF-3001",
+              "type": "string"
+            },
+            {
+              "id": "c2eae59a-dea4-5311-8dfc-d5d5f03149d0",
+              "name": "geschaetzte_kosten_eur",
+              "value": 320,
+              "type": "number"
+            },
+            {
+              "id": "7eb0e0c1-d3b6-501d-8cf7-f5273b3737bf",
+              "name": "betreff",
+              "value": "Waermepumpe meldet WP-E04",
+              "type": "string"
+            },
+            {
+              "id": "24185bc2-c43c-5a27-af51-03791849fda0",
+              "name": "text",
+              "value": "Sicherheitsabschaltung aktiv, bitte sofort pruefen.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "d2c650c5-226d-4513-a2a3-9a20a0978a99",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.flowdesk_url }}/health",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "f15ea36c-0d90-403c-bdcc-040fcda3ae1e",
+      "name": "FlowDesk Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        208,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst text = `${cfg.betreff || ''} ${cfg.text || ''}`.toLowerCase();\n\n// Sicherheitswoerter aus der Tag-01-Logik (JS SLA-Regelwerk)\nconst SICHERHEITS_WOERTER = ['wp-e04', 'uebertemperatur', 'übertemperatur', 'sicherheitsabschaltung', 'rauch', 'wasser', '400 v'];\nconst ist_sicherheit = SICHERHEITS_WOERTER.some((w) => text.includes(w));\n\n// flowdesk_url, anfrage_id und geschaetzte_kosten_eur reist ueber ...cfg weiter\nreturn [{ json: { ...cfg, ist_sicherheit, health_status: $input.first().json.status || 'ok' } }];"
+      },
+      "id": "9e41d113-90fa-4c06-8bec-d8fd5bc39ebb",
+      "name": "JS Vorpruefung",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.flowdesk_url }}/api/uebersicht",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        608,
+        160
+      ],
+      "id": "eb4263ae-16cc-4408-8885-8907b60b8fdc",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('JS Vorpruefung').item.json.flowdesk_url }}/api/anfragen/{{ $('JS Vorpruefung').item.json.anfrage_id }}/sla-bewerten",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "geschaetzte_kosten_eur",
+              "value": "={{ $('JS Vorpruefung').item.json.geschaetzte_kosten_eur }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        864,
+        160
+      ],
+      "id": "df322152-50a8-4dac-a500-0d14c1159f7a",
+      "name": "SLA bewerten"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "FlowDesk Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FlowDesk Health": {
+      "main": [
+        [
+          {
+            "node": "JS Vorpruefung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JS Vorpruefung": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "SLA bewerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c9ac3d89-1fca-418f-afb1-19f9c4a9e253",
+  "meta": {
+    "instanceId": "e665d2f4ef6dfe1df3aedcc12e41fc5336fa92052da18b33cacf8c59e5cb80a4"
+  },
+  "nodeGroups": [],
+  "id": "tTSD7f7hGK6wDxre",
+  "tags": []
+}
