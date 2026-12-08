@@ -12,7 +12,7 @@ from . import llm
 
 SLA_REAKTIONSZEIT_H = {"Basis": 24, "Komfort": 8, "Kritisch": 2}
 FREIGABE_GRENZE_EUR = {"Basis": 250.0, "Komfort": 500.0, "Kritisch": 500.0}
-SICHERHEITS_WOERTER = ("wp-e04", "übertemperatur", "uebertemperatur", "sicherheitsabschaltung", "rauch", "wasser", "400 v")
+SICHERHEITS_WOERTER = ("wp-e04", "übertemperatur", "uebertemperatur", "sicherheitsabschaltung", "rauch", "wasser", "400 v", "stromausfall")
 
 
 def uebersicht_berechnen(conn: sqlite3.Connection) -> dict[str, Any]:
