@@ -7,4 +7,4 @@ Sammle hier ab Tag 01 drei realistische Ideen für dein eigenes Abschlussprojekt
 | 1 | *(z. B. Interner Reisekosten- & Richtlinien-Assistent)* | | | |
 | 2 | *(Eigene Videoschnitt Software)* | | | |
 | 3 | | | | |
-TEST-KAPUTT 
+|Ralfs Werbung
