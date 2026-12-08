@@ -1,0 +1,306 @@
+{
+  "id": "flowdesk-tag01-uebung2-start",
+  "name": "[FlowDesk] Tag 01 · Übung 2 Startpunkt HTTP- & KI-Code-Sichtfenster",
+  "nodes": [
+    {
+      "id": "4bcfe64d-b62e-5116-a82b-36575ef3584c",
+      "name": "Hinweis Tag 01 Uebung 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        10
+      ],
+      "parameters": {
+        "content": "## Tag 01 · Übung 2: Nordwerk HTTP- & KI-Code-Sichtfenster (ohne Codespace!)\nDieser Workflow holt **6 echte Live-Datensätze** von einer öffentlichen Test-API (`jsonplaceholder.typicode.com/posts?_limit=6`) – ganz ohne eigenen Server!\n1. **Schritt 1 (Sehen):** Klicke auf **Execute workflow** und sieh dir die fremden Felder (`userId`, `id`, `title`, `body`) an.\n2. **Schritt 2 (KI-Code generieren & prüfen):** Öffne **Claude (`claude.ai`)** im Browser, lass dir den JavaScript-Mapper für `JS Ticket-Mapper (KI-Code)` nach der Nordwerk-Spec erzeugen, lies den Code kritisch und füge ihn ein – **du tippst kein JS aus dem Kopf!**\n3. **Schritt 3 (Fehlerpfad testen):** Ändere in **Konfiguration → `api_url`** das Ende testweise auf `.../posts-kaputt` und beobachte, wie der **Fehler-Fallback** den 404-Fehler sauber auffängt statt abzustürzen!",
+        "width": 680,
+        "height": 255
+      }
+    },
+    {
+      "id": "3279b4e6-711a-5a00-ac4f-7113927e475d",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        140,
+        320
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b8763d7e-9226-5a01-96fb-56ec47c30142",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        360,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "48945075-b19f-54d8-890a-6ce84397067c",
+              "name": "api_url",
+              "value": "https://jsonplaceholder.typicode.com/posts?_limit=6",
+              "type": "string"
+            },
+            {
+              "id": "d3296440-730a-582e-8564-3323737050cc",
+              "name": "quelle",
+              "value": "externes_partner_portal",
+              "type": "string"
+            },
+            {
+              "id": "cac0a23a-a411-5821-a7ec-56518e103bce",
+              "name": "wort_schwelle_hoch",
+              "value": 27,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "25737297-f2b1-5056-b764-194959b76d9d",
+      "name": "Externe API abrufen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        580,
+        320
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.api_url }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "939bf80b-30fa-5282-ba6a-d21a3a81d27a",
+      "name": "JS Ticket-Mapper (KI-Code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        230
+      ],
+      "parameters": {
+        "jsCode": "// WICHTIG: Du schreibst hier KEIN JavaScript von Hand!\n// 1. Starte den Workflow zuerst einmal unveraendert und schau dir die fremden API-Felder\n//    (userId, id, title, body) im Input-Panel an.\n// 2. Kopiere danach die kurze Spec aus den Folien / dem Uebungsblatt in Claude (claude.ai),\n//    lass die KI den Nordwerk-Mapper generieren, lies jede Zeile kritisch durch und fuege ihn hier ein.\nconst cfg = $('Konfiguration').first().json;\nreturn $input.all().map(({ json: post }) => ({\n  json: {\n    hinweis: 'TODO: Per KI (claude.ai) in das Nordwerk-Schema umformen!',\n    quelle: cfg.quelle,\n    original_id: post.id,\n    original_user_id: post.userId,\n    original_title: post.title,\n    eskalation: false,\n  },\n}));"
+      }
+    },
+    {
+      "id": "f8ab8f51-70f8-5ea9-b398-5a8059d75316",
+      "name": "Prioritaet hoch?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        230
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "0e1670ce-fcbc-5a9e-a769-e63ad8fbc6fb",
+              "leftValue": "={{ $json.eskalation }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "bdb2c5a8-4c22-52df-94f7-3200e11a4ec3",
+      "name": "Sofort-Pruefung (Nordwerk)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        150
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "301d8655-9cf0-51be-a293-57d6e7fd7ad6",
+              "name": "route",
+              "value": "sofort_pruefung",
+              "type": "string"
+            },
+            {
+              "id": "5f65eeb6-14dc-5a0d-b073-3278c25cb842",
+              "name": "aktion",
+              "value": "Externes Partner-Ticket mit hoher Prioritaet direkt an Leitstand",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "9e6ace6b-b6cd-57fd-9fab-21154147d35a",
+      "name": "Standard-Eingang",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "078c4c34-54ed-58ed-9c6a-d0aa7e14dbab",
+              "name": "route",
+              "value": "standard_eingang",
+              "type": "string"
+            },
+            {
+              "id": "994c4737-3ab5-5c5c-b6a1-4e40c03fd611",
+              "name": "aktion",
+              "value": "Regulaere Bearbeitung im 24h-SLA",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "a7447636-7119-5021-b567-d9739a6ef884",
+      "name": "Fehler-Fallback (API kaputt)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        820,
+        480
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c08c0b70-ed02-5c63-b21a-df22d397765e",
+              "name": "status",
+              "value": "api_fehler_abgefangen",
+              "type": "string"
+            },
+            {
+              "id": "b6413d3e-d4cb-5ed8-bce1-c04617960625",
+              "name": "aktion",
+              "value": "Kein Workflow-Absturz: Team benachrichtigen & Retry planen",
+              "type": "string"
+            },
+            {
+              "id": "dc9f8f9d-1305-5df8-b08a-9a4d5c6afa12",
+              "name": "fehler_detail",
+              "value": "={{ $json.error?.message || $json.message || 'Unbekannter HTTP-Fehler' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Externe API abrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Externe API abrufen": {
+      "main": [
+        [
+          {
+            "node": "JS Ticket-Mapper (KI-Code)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fehler-Fallback (API kaputt)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JS Ticket-Mapper (KI-Code)": {
+      "main": [
+        [
+          {
+            "node": "Prioritaet hoch?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prioritaet hoch?": {
+      "main": [
+        [
+          {
+            "node": "Sofort-Pruefung (Nordwerk)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Standard-Eingang",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag01-uebung2"
+  }
+}

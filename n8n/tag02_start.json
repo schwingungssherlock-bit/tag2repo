@@ -1,0 +1,154 @@
+{
+  "id": "flowdesk-tag02-start",
+  "name": "[FlowDesk] Tag 02 · Startpunkt FlowDesk-Sichtfenster & SLA-Brücke",
+  "nodes": [
+    {
+      "id": "a10b5cf1-801b-52b2-9a17-512b37a5d3fd",
+      "name": "Hinweis Tag 02",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        20
+      ],
+      "parameters": {
+        "content": "## Tag 02 · Vom n8n-Regelwerk zum getesteten FlowDesk-Backend\n1. Starte heute erstmals deinen GitHub Codespace in 3 Einzel-Terminals (`make mock`, `make api-py` oder `make api-ts`, `make web`).\n2. Führe im Codespace `make n8n-url` aus und trage deine `https://<codespace>-8000.app.github.dev`-URL in **Konfiguration → `flowdesk_url`** ein (`http://localhost:8000` ist der Platzhalter).\n3. Teste `GET /health`, verbinde danach `GET /api/uebersicht` sowie `POST /api/anfragen/ANF-3001/sla-bewerten` und vergleiche das Ergebnis mit deiner Tag-01-n8n-Logik (danach `make n8n-privat`).",
+        "width": 600,
+        "height": 220
+      }
+    },
+    {
+      "id": "f21568d3-7642-528d-81b3-d0c49bc4fab5",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        120,
+        290
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8b2786e1-3806-5627-806f-a1888077610d",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        290
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "63617a46-64c2-56b6-b250-523384756f6e",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "32baed0d-0e13-5a80-b014-6146fde0adc4",
+              "name": "anfrage_id",
+              "value": "ANF-3001",
+              "type": "string"
+            },
+            {
+              "id": "c2eae59a-dea4-5311-8dfc-d5d5f03149d0",
+              "name": "geschaetzte_kosten_eur",
+              "value": 320,
+              "type": "number"
+            },
+            {
+              "id": "7eb0e0c1-d3b6-501d-8cf7-f5273b3737bf",
+              "name": "betreff",
+              "value": "Waermepumpe meldet WP-E04",
+              "type": "string"
+            },
+            {
+              "id": "24185bc2-c43c-5a27-af51-03791849fda0",
+              "name": "text",
+              "value": "Sicherheitsabschaltung aktiv, bitte sofort pruefen.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "cc832d71-b53a-5bf4-bf3d-b5545c06e826",
+      "name": "FlowDesk Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        580,
+        290
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.flowdesk_url }}/health",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "37a06f12-47a7-553e-b1ef-ff294b8b7043",
+      "name": "JS Vorpruefung (TODO)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        290
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Konfiguration').first().json;\n// TODO: Pruefe ob 'wp-e04' oder 'sicherheitsabschaltung' in cfg.betreff / cfg.text vorkommt\n// und reiche flowdesk_url, anfrage_id und geschaetzte_kosten_eur an dein FlowDesk-Backend weiter.\nreturn [{ json: { ...cfg, health_status: $input.first().json.status || 'ok' } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "FlowDesk Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FlowDesk Health": {
+      "main": [
+        [
+          {
+            "node": "JS Vorpruefung (TODO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag02"
+  }
+}

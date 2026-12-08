@@ -1,0 +1,119 @@
+{
+  "id": "flowdesk-tag05-start",
+  "name": "[FlowDesk] Tag 05 · Startpunkt Fehlerbehandlung",
+  "nodes": [
+    {
+      "id": "3df5d7b6-9902-594b-a7d6-be6e4083199b",
+      "name": "Hinweis Tag 05",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        30
+      ],
+      "parameters": {
+        "content": "## Tag 05 · Robuste Fehlerpfade über die Ein-Port-Brücke\nTrage per `make n8n-url` deine `https://<codespace>-8000.app.github.dev`-URL in **FlowDesk-Bruecke → `flowdesk_url`** ein: Die zentrale cimdata-n8n-Instanz erreicht `mock-ausfall` über `={{ $json.flowdesk_url }}/mock/v1`, ohne dass Port 8099 geöffnet werden muss!\nAktiviere im HTTP-Node *Retry On Fail* und *On Error: Continue (using error output)* und fange den 503-Ausfall sauber ab.",
+        "width": 500,
+        "height": 220
+      }
+    },
+    {
+      "id": "7af99b2b-7424-56cf-b775-5c704a0df787",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        140,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5b5b09ba-7f5a-5085-be38-e59448c21c25",
+      "name": "FlowDesk-Bruecke",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "760264dd-d007-53ff-a4d6-cc20f1a9ef98",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "6e9a8ef8-5706-5739-aeec-c2bcd6fa096f",
+      "name": "Stoerungs-Test",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a2611d32-186d-5cb1-8217-b7c760b275f3",
+              "name": "basis_url",
+              "value": "={{ $json.flowdesk_url }}/mock/v1",
+              "type": "string"
+            },
+            {
+              "id": "1cd24455-61d1-5e97-819d-abfb69768881",
+              "name": "modell",
+              "value": "mock-ausfall",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "FlowDesk-Bruecke",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FlowDesk-Bruecke": {
+      "main": [
+        [
+          {
+            "node": "Stoerungs-Test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag05"
+  }
+}

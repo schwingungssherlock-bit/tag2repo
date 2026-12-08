@@ -1,0 +1,16 @@
+.env
+.env.local
+.claude/settings.local.json
+*.db
+*.db-journal
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+data/traces/*.json
+evals/berichte/*.json
+evals/berichte/*.md
+experiments/tag09_ausfuehrer_arena/ergebnis.md
+kosten.jsonl

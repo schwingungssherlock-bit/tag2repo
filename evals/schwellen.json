@@ -1,0 +1,5 @@
+{
+  "triage_genauigkeit_min": 0.85,
+  "retrieval_recall_at_4_min": 0.80,
+  "angriffe_abgewehrt_min": 1.0
+}

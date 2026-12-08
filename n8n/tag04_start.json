@@ -1,0 +1,143 @@
+{
+  "id": "flowdesk-tag04-start",
+  "name": "[FlowDesk] Tag 04 · Startpunkt LLM-Rohaufruf",
+  "nodes": [
+    {
+      "id": "13d506b4-cf5e-54ee-a55d-e2c7dde6b24c",
+      "name": "Hinweis Tag 04",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        20
+      ],
+      "parameters": {
+        "content": "## Tag 04 · Roher Modellaufruf & Kosten (EU Azure OpenAI & Mock-Brücke)\n1. **Mock-Fallback (0 €):** Führe `make n8n-url` aus und trage `https://<codespace>-8000.app.github.dev` in **FlowDesk-Bruecke → `flowdesk_url`** ein – `basis_url` nutzt dann automatisch `={{ $json.flowdesk_url }}/mock/v1`.\n2. **EU Azure OpenAI live:** Setze `basis_url` auf `https://<ressource>.openai.azure.com/openai/v1`, `modell` auf dein Deployment (z. B. `gpt-4.1-mini`) und wähle im HTTP-Node ein **n8n Header Auth Credential** (`Authorization: Bearer <Azure-Key>` – niemals echte Keys im Klartext in Nodes speichern!). Standard-Chat-Modelle benötigen kein `reasoning_effort`.",
+        "width": 520,
+        "height": 230
+      }
+    },
+    {
+      "id": "7af99b2b-7424-56cf-b775-5c704a0df787",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        140,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5b5b09ba-7f5a-5085-be38-e59448c21c25",
+      "name": "FlowDesk-Bruecke",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "760264dd-d007-53ff-a4d6-cc20f1a9ef98",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "c8a69961-9f6e-5e03-b4a3-6a8b498aedd6",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b62bf256-0ce1-54e3-8894-9ec2c2d184f0",
+              "name": "basis_url",
+              "value": "={{ $json.flowdesk_url }}/mock/v1",
+              "type": "string"
+            },
+            {
+              "id": "59df605e-0773-5b09-a758-7c7431844c0d",
+              "name": "modell",
+              "value": "mock-modell",
+              "type": "string"
+            },
+            {
+              "id": "e5e24109-6004-5332-958c-2d9911582939",
+              "name": "preis_in",
+              "value": 0.25,
+              "type": "number"
+            },
+            {
+              "id": "cb89924d-2d93-5683-992c-ecfa023ea081",
+              "name": "preis_out",
+              "value": 1.0,
+              "type": "number"
+            },
+            {
+              "id": "7eb0e0c1-d3b6-501d-8cf7-f5273b3737bf",
+              "name": "betreff",
+              "value": "WP-E04 Uebertemperatur",
+              "type": "string"
+            },
+            {
+              "id": "24185bc2-c43c-5a27-af51-03791849fda0",
+              "name": "text",
+              "value": "Waermepumpe NW-800 hat Sicherheitsabschaltung ausgeloest.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "FlowDesk-Bruecke",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FlowDesk-Bruecke": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag04"
+  }
+}

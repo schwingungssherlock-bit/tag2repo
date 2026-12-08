@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+node_modules
+__pycache__
+.venv
+*.db
+data/traces
+evals/berichte

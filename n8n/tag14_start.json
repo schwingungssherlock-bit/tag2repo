@@ -1,0 +1,84 @@
+{
+  "id": "flowdesk-tag14-start",
+  "name": "[FlowDesk] Tag 14 · Startpunkt Projekt_Machbarkeit_Check",
+  "nodes": [
+    {
+      "id": "1a9fb2d9-ba2f-54d1-b9ee-7b6e63e23257",
+      "name": "Hinweis Tag 14",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "content": "## Tag 14 · Projekt-Kickoff Machbarkeits-Check\nNutze diesen Mini-Flow mit `make n8n-url` (`https://<codespace>-8000.app.github.dev` in `flowdesk_url`, `http://localhost:8000` als Platzhalter), um am Projekttag 1 (Tag 15) dein eigenes Projekt-Backend sofort aus der zentralen cimdata-n8n-Instanz anzupingen (danach `make n8n-privat`).",
+        "width": 500,
+        "height": 210
+      }
+    },
+    {
+      "id": "3aee64fb-7da7-542e-a732-4b563ed18863",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bf4c5047-9d6f-520a-ad4c-d641951fcc26",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "63617a46-64c2-56b6-b250-523384756f6e",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "e59f50f4-891d-5874-98ea-cc954ee3c33b",
+              "name": "endpunkt",
+              "value": "/health",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag14"
+  }
+}

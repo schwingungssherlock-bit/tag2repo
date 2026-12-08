@@ -1,0 +1,211 @@
+{
+  "id": "flowdesk-tag01-start",
+  "name": "[FlowDesk] Tag 01 · Startpunkt Nordwerk SLA-Logik (ohne Codespace)",
+  "nodes": [
+    {
+      "id": "0831d4e0-8f0a-5ff6-88e0-46265b915348",
+      "name": "Hinweis Tag 01",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        10
+      ],
+      "parameters": {
+        "content": "## Tag 01 · Übung 1: Nordwerk SLA-Logik direkt in n8n (OHNE Codespace!)\nDieser Workflow läuft **100 % eigenständig** in der zentralen cimdata-n8n-Instanz – heute startet noch **kein** Codespace!\n1. Klicke auf **Execute workflow** und beobachte die 3 Nordwerk-Tickets (`ANF-3001`, `ANF-3003`, `ANF-3004`).\n2. **KI statt Hand-Coding:** Lass dir die JS-Erweiterung für `JS SLA-Vorpruefung (TODO)` von **Claude (`claude.ai`)** generieren, lies den Code kritisch durch und baue alle **3 Sonderregeln** aus: (a) `WP-E04`/Sicherheit → Sofort-Eskalation, (b) abgelaufener Vertrag → Vertragsprüfung & Freigabe, (c) Kosten > SLA-Grenze (`Basis` 250 EUR, `Komfort`/`Kritisch` 500 EUR) → Teamleitung.\n3. Achte auf den Aha-Moment: Wie verschachtelt und schwer testbar wird reines No-Code schon bei 3 Sonderregeln? Morgen ziehen wir diese Logik in getesteten FlowDesk-Code um!",
+        "width": 640,
+        "height": 245
+      }
+    },
+    {
+      "id": "bb87883b-18ad-5378-9033-4ed6241b4a54",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        140,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "eea4aeeb-05f7-5c10-9edc-63943159db91",
+      "name": "Nordwerk Test-Tickets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      anfrage_id: 'ANF-3001',\n      vertrag_nummer: 'VTR-2026-041',\n      sla_klasse: 'Kritisch',\n      vertrag_status: 'aktiv',\n      gueltig_bis: '2027-12-31',\n      geschaetzte_kosten_eur: 320,\n      betreff: 'Waermepumpe meldet WP-E04 Uebertemperatur',\n      text: 'Unsere Waermepumpe NW-800 (Vertrag VTR-2026-041) zeigt seit 07:30 Uhr den Fehlercode WP-E04 und hat eine Sicherheitsabschaltung ausgeloest. Bitte um sofortige Pruefung und Info zu einem Ersatzsensor.',\n    },\n  },\n  {\n    json: {\n      anfrage_id: 'ANF-3003',\n      vertrag_nummer: 'VTR-2026-155',\n      sla_klasse: 'Basis',\n      vertrag_status: 'aktiv',\n      gueltig_bis: '2027-03-31',\n      geschaetzte_kosten_eur: 80,\n      betreff: 'Konferenzdisplay flackert und Frage zum Wartungsintervall',\n      text: 'Im Raum 204 flackert das Konferenz-Display KD-75 (VTR-2026-155) beim Wechsel auf HDMI-2. Ausserdem moechten wir wissen, wie oft die regulaere Wartung stattfindet.',\n    },\n  },\n  {\n    json: {\n      anfrage_id: 'ANF-3004',\n      vertrag_nummer: 'VTR-2025-112',\n      sla_klasse: 'Kritisch',\n      vertrag_status: 'abgelaufen',\n      gueltig_bis: '2026-09-30',\n      geschaetzte_kosten_eur: 680,\n      betreff: 'Dringende Verlaengerung Wartungsvertrag und Einsatz-Anfrage',\n      text: 'Unser Vertrag VTR-2025-112 fuer die Klima-Zentrale KZ-12 scheint abgelaufen zu sein. Wir benoetigen eine schnelle Verlaengerung und moeglichst morgen einen Techniker fuer einen Sensorwechsel (ca. 680 EUR).',\n    },\n  },\n];"
+      }
+    },
+    {
+      "id": "c665d46a-e748-5c38-83f9-aadcd5a4ace4",
+      "name": "JS SLA-Vorpruefung (TODO)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// WICHTIG: Du schreibst hier KEIN JavaScript aus dem Kopf!\n// Lass dir die Erweiterung fuer Sonderregel 2 & 3 von Claude (claude.ai) erzeugen,\n// lies den Code kritisch Zeile fuer Zeile durch und pruefe ihn an allen 3 Tickets.\nconst SLA_REAKTIONSZEIT_H = { Basis: 24, Komfort: 8, Kritisch: 2 };\n\nreturn $input.all().map(({ json: item }) => {\n  const text = `${item.betreff || ''} ${item.text || ''}`.toLowerCase();\n  // Sonderregel 1 (aktiv): Sicherheitsstoerung erkennen\n  const ist_sicherheit = text.includes('wp-e04') || text.includes('sicherheitsabschaltung');\n  const reaktionszeit_stunden = SLA_REAKTIONSZEIT_H[item.sla_klasse] ?? 24;\n\n  // TODO (per KI generieren & pruefen): Sonderregel 2 – Vertrag abgelaufen (vertrag_status !== 'aktiv' oder gueltig_bis < '2026-12-07')\n  // TODO (per KI generieren & pruefen): Sonderregel 3 – geschaetzte_kosten_eur ueber SLA-Grenze (Basis: 250 EUR, Komfort/Kritisch: 500 EUR)\n  return {\n    json: {\n      ...item,\n      reaktionszeit_stunden,\n      ist_sicherheit,\n      freigabe_erforderlich: ist_sicherheit,\n      eskalation_erforderlich: ist_sicherheit,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "688ae53b-6182-52dd-b710-5289ed8d938e",
+      "name": "Sicherheitsnotfall?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        840,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "de2eaa0b-9bcf-592d-8f91-f0f9407eafa5",
+              "leftValue": "={{ $json.ist_sicherheit }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "5ccc87bf-8380-5aa5-9483-7b2ab08834b9",
+      "name": "Sofort-Eskalation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        190
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f5032eda-6ac5-5f59-a007-e59177d58abb",
+              "name": "route",
+              "value": "sofort_eskalation",
+              "type": "string"
+            },
+            {
+              "id": "df24aab9-a207-5100-b91d-7eee2e5f0398",
+              "name": "aktion",
+              "value": "24/7-Bereitschaft alarmieren + Pflicht-Sicherheitshinweis senden",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "61ab61c4-9a49-5c81-af3a-2d5563bfe6ca",
+      "name": "Standard-Route (TODO)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        410
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dc66b501-016a-5c45-b135-8deb5d764efb",
+              "name": "route",
+              "value": "standard_pruefen",
+              "type": "string"
+            },
+            {
+              "id": "a8f1659d-6d1d-59c6-b8d3-25aa35b7b3cc",
+              "name": "aktion",
+              "value": "TODO: Abgelaufene Vertraege (ANF-3004) & Kosten > SLA-Grenze sauber abzweigen!",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Nordwerk Test-Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nordwerk Test-Tickets": {
+      "main": [
+        [
+          {
+            "node": "JS SLA-Vorpruefung (TODO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JS SLA-Vorpruefung (TODO)": {
+      "main": [
+        [
+          {
+            "node": "Sicherheitsnotfall?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sicherheitsnotfall?": {
+      "main": [
+        [
+          {
+            "node": "Sofort-Eskalation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Standard-Route (TODO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag01"
+  }
+}

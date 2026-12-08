@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+""":"
+if command -v python3 >/dev/null 2>&1; then exec python3 "$0" "$@"; else exec python "$0" "$@"; fi
+":"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+PROTECTED_TEST_FILES = {
+    "api-py/tests/test_flowdesk_all.py",
+    "api-ts/tests/flowdesk.test.ts",
+    "web/tests/chat.test.ts",
+}
+
+SAFE_PLACEHOLDERS = (
+    "mock-key",
+    "dein-key",
+    "deine-ressource",
+    "in-n8n-credential",
+    "example",
+    "platzhalter",
+    "${",
+    "<",
+)
+
+SECRET_PATTERNS = [
+    (re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}\b"), "OpenAI-/API-Schlüssel mit Präfix 'sk-' erkannt"),
+    (re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"), "GitHub Personal Access Token ('ghp_') erkannt"),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "GitHub Fine-Grained Token ('github_pat_') erkannt"),
+    (
+        re.compile(r"(AZURE_OPENAI_API_KEY|LLM_API_KEY|api[_-]?key)\s*[:=]\s*['\"]?([A-Za-z0-9_\-]{24,})['\"]?", re.IGNORECASE),
+        "Möglicher Klartext-API-Schlüssel (Azure / LLM) erkannt",
+    ),
+]
+
+
+def _git_ausfuehren(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, check=False)
+
+
+def pruefe_staged_aenderungen(repo_root: Path | None = None) -> tuple[bool, list[str]]:
+    cwd = repo_root or Path.cwd()
+    inside = _git_ausfuehren(["rev-parse", "--is-inside-work-tree"], cwd)
+    if inside.returncode != 0:
+        return True, []
+
+    fehler: list[str] = []
+    staged = _git_ausfuehren(["diff", "--cached", "--name-only", "--diff-filter=ACMR"], cwd)
+    dateien = [z.strip().replace("\\", "/") for z in staged.stdout.splitlines() if z.strip()]
+
+    for pfad in dateien:
+        basis = pfad.rsplit("/", 1)[-1]
+        if basis in {".env", ".env.local"} or (basis.startswith(".env.") and basis != ".env.example"):
+            fehler.append(
+                f"Verbotene Secret-Datei im Commit vorgemerkt: '{pfad}'. "
+                "Entferne die Datei mit `git reset HEAD " + pfad + "` (nur `.env.example` darf ins Git)."
+            )
+        if pfad in PROTECTED_TEST_FILES and os.environ.get("FLOWDESK_ALLOW_TEST_EDIT") != "1":
+            fehler.append(
+                f"Geschützte Prüftest-Datei geändert: '{pfad}'. "
+                "Prüftests dürfen im Kurs nicht ungefragt überschrieben werden (`git checkout -- " + pfad + "`)."
+            )
+
+    diff = _git_ausfuehren(["diff", "--cached", "-U0"], cwd)
+    aktuelle_datei = ""
+    for zeile in diff.stdout.splitlines():
+        if zeile.startswith("+++ b/"):
+            aktuelle_datei = zeile[6:].strip()
+            continue
+        if not zeile.startswith("+") or zeile.startswith("+++"):
+            continue
+        inhalt = zeile[1:]
+        low = inhalt.lower()
+        if any(p in low for p in SAFE_PLACEHOLDERS):
+            continue
+        for regex, beschreibung in SECRET_PATTERNS:
+            if regex.search(inhalt):
+                fehler.append(f"{beschreibung} in '{aktuelle_datei or 'staged diff'}'. Niemals echte Keys committen!")
+                break
+
+    return len(fehler) == 0, fehler
+
+
+def main() -> int:
+    ok, fehler = pruefe_staged_aenderungen()
+    if ok:
+        return 0
+    print("=== FlowDesk Pre-Commit-Schutz hat den Commit gestoppt ===", file=sys.stderr)
+    for eintrag in fehler:
+        print(f"  [BLOCKIERT] {eintrag}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

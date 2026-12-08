@@ -1,0 +1,84 @@
+{
+  "id": "flowdesk-tag06-start",
+  "name": "[FlowDesk] Tag 06 · Startpunkt RAG-Sichtfenster",
+  "nodes": [
+    {
+      "id": "631f3b8a-5c99-5fa3-a9cf-ed0d55ac2995",
+      "name": "Hinweis Tag 06",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "content": "## Tag 06 · RAG-Sichtfenster\nTrage per `make n8n-url` deine `https://<codespace>-8000.app.github.dev`-URL in `flowdesk_url` ein (`http://localhost:8000` als Platzhalter).\nTeste eine echte Fachfrage (WP-E04) und eine Wissenslücke (Bananenbrot) gegen `/api/wissen/fragen`. Prüfe Quellen `[1]` und `hat_beleg`.",
+        "width": 460,
+        "height": 210
+      }
+    },
+    {
+      "id": "3aee64fb-7da7-542e-a732-4b563ed18863",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "76df6275-121a-55dd-9103-f32fedfe70d7",
+      "name": "Testfragen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3d7fce6c-5ab9-547c-8724-73ca3f5306de",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "3aa8c5e4-40b6-5147-9bb7-e4cd779cb60c",
+              "name": "frage",
+              "value": "Was bedeutet Fehlercode WP-E04?",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Testfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag06"
+  }
+}

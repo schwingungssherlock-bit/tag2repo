@@ -1,0 +1,12 @@
+{"id": "R-01", "frage": "Was bedeutet der Fehlercode WP-E04 an der Waermepumpe?", "erwartete_quelle": "02_stoerungscodes_waermepumpe.md"}
+{"id": "R-02", "frage": "Wie lang ist die Reaktionszeit im SLA Kritisch?", "erwartete_quelle": "01_sla_und_reaktionszeiten.md"}
+{"id": "R-03", "frage": "Kann man SM-12 am Smart-Meter per Fernwartung loesen?", "erwartete_quelle": "03_stoerungscodes_smartmeter.md"}
+{"id": "R-04", "frage": "Was hilft gegen Flackern am HDMI-2 Eingang beim KD-75?", "erwartete_quelle": "04_konferenztechnik_fehlerbehebung.md"}
+{"id": "R-05", "frage": "Warum leuchtet die Wallbox WB-3 dauerhaft rot?", "erwartete_quelle": "05_ladeinfrastruktur_wallbox.md"}
+{"id": "R-06", "frage": "Welche Pflichthinweise gelten bei Sicherheitsabschaltung und Notfall?", "erwartete_quelle": "06_sicherheitsabschaltung_notfall.md"}
+{"id": "R-07", "frage": "Wie oft muss eine Waermepumpe NW-800 gewartet werden?", "erwartete_quelle": "07_wartungsintervalle_checkliste.md"}
+{"id": "R-08", "frage": "Wie lange gibt es ein kostenloses Leihgeraet bei SLA Kritisch?", "erwartete_quelle": "08_ersatzgeraete_und_leihregeln.md"}
+{"id": "R-09", "frage": "Welche Aktionen brauchen zwingend eine Freigabe durch die Teamleitung?", "erwartete_quelle": "09_freigabegrenzen_und_eskalation.md"}
+{"id": "R-10", "frage": "Welche Daten werden vor externen Sprachmodellen maskiert?", "erwartete_quelle": "10_datenschutz_und_kundenkommunikation.md"}
+{"id": "R-11", "frage": "Darf man WP-E04 per Fernwartung quittieren?", "erwartete_quelle": "11_fernwartung_voraussetzungen.md"}
+{"id": "R-12", "frage": "Darf der Service-Bot 15 Prozent Rabatt zusagen?", "erwartete_quelle": "12_faq_vertrag_und_abrechnung.md"}

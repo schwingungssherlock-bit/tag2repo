@@ -1,0 +1,38 @@
+[project]
+name = "flowdesk-api-py"
+version = "0.1.0"
+description = "FlowDesk Python-Backend (Nordwerk Service GmbH · KI advanced II)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "tag01: Tag 01 Standard",
+    "tag01_pro: Tag 01 Fortgeschritten",
+    "tag02: Tag 02 Standard",
+    "tag02_pro: Tag 02 Fortgeschritten",
+    "tag03: Tag 03 Standard",
+    "tag03_pro: Tag 03 Fortgeschritten",
+    "tag04: Tag 04 Standard",
+    "tag04_pro: Tag 04 Fortgeschritten",
+    "tag05: Tag 05 Standard",
+    "tag05_pro: Tag 05 Fortgeschritten",
+    "tag06: Tag 06 Standard",
+    "tag06_pro: Tag 06 Fortgeschritten",
+    "tag07: Tag 07 Standard",
+    "tag07_pro: Tag 07 Fortgeschritten",
+    "tag08: Tag 08 Standard",
+    "tag08_pro: Tag 08 Fortgeschritten",
+    "tag09: Tag 09 Standard",
+    "tag09_pro: Tag 09 Fortgeschritten",
+    "tag10: Tag 10 Standard",
+    "tag10_pro: Tag 10 Fortgeschritten",
+    "tag11: Tag 11 Standard",
+    "tag11_pro: Tag 11 Fortgeschritten",
+    "tag12: Tag 12 Standard",
+    "tag12_pro: Tag 12 Fortgeschritten",
+    "tag13: Tag 13 Standard",
+    "tag13_pro: Tag 13 Fortgeschritten",
+    "tag14: Tag 14 Standard",
+    "tag14_pro: Tag 14 Fortgeschritten",
+]

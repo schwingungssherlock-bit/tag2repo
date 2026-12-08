@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "flowdesk-mcp": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["-m", "flowdesk.mcp_server"],
+      "env": {
+        "PYTHONPATH": "api-py"
+      }
+    }
+  }
+}

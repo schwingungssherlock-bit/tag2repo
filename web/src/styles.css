@@ -1,0 +1,37 @@
+:root {
+  --petrol: #1b4965;
+  --deep: #0f3047;
+  --violet: #6b568f;
+  --amber: #c87d28;
+  --green: #2a7f62;
+  --surface: #f7f8fa;
+  --ink: #1f2933;
+  --rule: #d5dce3;
+}
+body { margin: 0; font-family: Calibri, "Segoe UI", sans-serif; background: var(--surface); color: var(--ink); }
+.shell { max-width: 1060px; margin: 0 auto; padding: 20px; }
+.topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid var(--petrol); padding-bottom: 12px; margin-bottom: 20px; }
+.kicker { font-size: 11px; letter-spacing: 0.08em; color: var(--violet); font-weight: 700; }
+h1 { margin: 2px 0 0; color: var(--deep); font-size: 24px; }
+.tabs { display: flex; gap: 8px; }
+button { background: var(--petrol); color: #fff; border: 0; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+.tabs button { background: #e8f1f5; color: var(--deep); }
+.tabs button.active { background: var(--petrol); color: #fff; }
+button.stop { background: #a83232; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 16px; }
+.meta-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.badge { background: #e8f1f5; color: var(--deep); padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; }
+.prio { padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.prio-kritisch { background: #fcecec; color: #a83232; }
+.prio-hoch { background: #fdf3e7; color: var(--amber); }
+.prio-normal { background: #e7f4ee; color: var(--green); }
+.ai-notice { background: #efeaf6; border-left: 4px solid var(--violet); padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+.chat-form { display: flex; gap: 8px; margin-bottom: 10px; }
+.chat-form input { flex: 1; padding: 10px; border: 1px solid var(--rule); border-radius: 6px; font-size: 15px; }
+.answer { background: #f1f4f8; padding: 14px; border-radius: 6px; line-height: 1.5; margin: 10px 0; }
+.sources { background: #e7f4ee; border-left: 4px solid var(--green); padding: 10px 12px; font-size: 13px; }
+.status { color: #5a6572; font-size: 13px; }
+.error { color: #a83232; font-weight: 700; }
+.code { background: #f1f4f8; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
+.actions { display: flex; gap: 8px; margin-top: 10px; }

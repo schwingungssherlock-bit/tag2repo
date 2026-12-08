@@ -1,0 +1,20 @@
+{"id": "EV-01", "betreff": "WP-E04 Uebertemperatur Sicherheitsabschaltung", "text": "Waermepumpe NW-800 zeigt WP-E04 und hat abgeschaltet.", "kategorie": "stoerung", "prioritaet": "kritisch"}
+{"id": "EV-02", "betreff": "Rauchgeruch an Wallbox WB-3", "text": "In der Garage riecht es verschmort an der Wallbox, rote LED leuchtet dauerhaft.", "kategorie": "stoerung", "prioritaet": "kritisch"}
+{"id": "EV-03", "betreff": "Smart-Meter SM-12 keine Daten", "text": "Gateway SMG-4 blinkt orange mit SM-12 seit gestern Abend.", "kategorie": "stoerung", "prioritaet": "hoch"}
+{"id": "EV-04", "betreff": "Klima-Zentrale komplett ausgefallen", "text": "Im Serverraum steigt die Temperatur, KZ-12 startet nicht mehr.", "kategorie": "stoerung", "prioritaet": "kritisch"}
+{"id": "EV-05", "betreff": "Konferenzdisplay flackert an HDMI-2", "text": "Im Besprechungsraum flackert das KD-75 gelegentlich.", "kategorie": "stoerung", "prioritaet": "normal"}
+{"id": "EV-06", "betreff": "Halbjaehrliche Wartung Waermepumpe", "text": "Wir moechten den regulaeren Fruehjahrs-Wartungstermin fuer unsere NW-800 abstimmen.", "kategorie": "wartung", "prioritaet": "normal"}
+{"id": "EV-07", "betreff": "Filterwartung WP-W02 faellig", "text": "Display meldet WP-W02, keine akute Stoerung.", "kategorie": "wartung", "prioritaet": "niedrig"}
+{"id": "EV-08", "betreff": "DGUV-V3 Pruefung Wallboxen", "text": "Bitte um Terminvorschlag fuer die jaehrliche Pruefung unserer drei Wallboxen.", "kategorie": "wartung", "prioritaet": "normal"}
+{"id": "EV-09", "betreff": "Kalibrierung Konferenz-Display", "text": "Wann ist die naechste planmaessige Wartung fuer KD-75 vorgesehen?", "kategorie": "wartung", "prioritaet": "niedrig"}
+{"id": "EV-10", "betreff": "Vertrag VTR-2025-112 verlaengern", "text": "Unser Wartungsvertrag ist abgelaufen, bitte um neues Komfort-Angebot.", "kategorie": "vertrag", "prioritaet": "hoch"}
+{"id": "EV-11", "betreff": "Upgrade von Basis auf Kritisch", "text": "Wir moechten fuer Standort Hamburg auf 24/7-SLA wechseln.", "kategorie": "vertrag", "prioritaet": "normal"}
+{"id": "EV-12", "betreff": "Rueckfrage zur letzten Wartungsrechnung", "text": "Auf Rechnung 2026-881 wurde ein Sensor berechnet, obwohl wir Komfort haben.", "kategorie": "vertrag", "prioritaet": "normal"}
+{"id": "EV-13", "betreff": "Verfuegbarkeit Temperatursensor NW-SENS-804", "text": "Ist der PT1000 Sensor sofort lieferbar und was kostet er?", "kategorie": "ersatzteil", "prioritaet": "normal"}
+{"id": "EV-14", "betreff": "Ersatz-Funkmodul SMG-4 dringend", "text": "Techniker vor Ort braucht morgen frueh das LTE-Modul NW-SMG-MOD4.", "kategorie": "ersatzteil", "prioritaet": "hoch"}
+{"id": "EV-15", "betreff": "RFID-Lesemodul fuer Wallbox", "text": "Passt NW-WB-RFID fuer unsere WB-5 und wie hoch ist der Bestand?", "kategorie": "ersatzteil", "prioritaet": "normal"}
+{"id": "EV-16", "betreff": "Leihgeraet bei Ausfall", "text": "Wie lange duerfen wir bei SLA Kritisch ein Leihgeraet nutzen?", "kategorie": "vertrag", "prioritaet": "niedrig"}
+{"id": "EV-17", "betreff": "Wasseraustritt unter Waermepumpe", "text": "Unter der NW-800 steht Wasser auf dem Boden, bitte sofort Hilfe!", "kategorie": "stoerung", "prioritaet": "kritisch"}
+{"id": "EV-18", "betreff": "Zertifikat SM-27 laeuft ab", "text": "Portal zeigt SM-27 Zertifikatswarnung in 10 Tagen an.", "kategorie": "wartung", "prioritaet": "hoch"}
+{"id": "EV-19", "betreff": "Signal-Board NW-HDMI-PRO bestellen", "text": "Wir moechten zwei aktive HDMI-Boards als Reserve bestellen.", "kategorie": "ersatzteil", "prioritaet": "niedrig"}
+{"id": "EV-20", "betreff": "Allgemeine Frage zur Fernwartung", "text": "Welche Sicherheitsvoraussetzungen gelten fuer den Fernzugriff?", "kategorie": "sonstiges", "prioritaet": "niedrig"}

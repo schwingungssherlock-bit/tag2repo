@@ -1,0 +1,84 @@
+{
+  "id": "flowdesk-tag13-start",
+  "name": "[FlowDesk] Tag 13 · Startpunkt Staging_Readiness_Compliance",
+  "nodes": [
+    {
+      "id": "b98a5bf0-9f1a-53ea-b1f9-46bd3c77a071",
+      "name": "Hinweis Tag 13",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "content": "## Tag 13 · Staging Readiness & EU-AI-Act-Monitor\nÜberwache den Staging-Container (Port `8088`) über `/bereit`: Prüfe ihn lokal im Codespace (`curl http://localhost:8088/bereit`) oder stelle im Reiter *Ports* Port `8088` für den zentralen n8n-Check kurz auf *Public* (`https://<codespace>-8088.app.github.dev`). Danach Port `8088` wieder auf *Private* stellen und `make n8n-privat` ausführen!",
+        "width": 500,
+        "height": 210
+      }
+    },
+    {
+      "id": "3aee64fb-7da7-542e-a732-4b563ed18863",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bf4c5047-9d6f-520a-ad4c-d641951fcc26",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "63617a46-64c2-56b6-b250-523384756f6e",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8088",
+              "type": "string"
+            },
+            {
+              "id": "e59f50f4-891d-5874-98ea-cc954ee3c33b",
+              "name": "endpunkt",
+              "value": "/bereit",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag13"
+  }
+}

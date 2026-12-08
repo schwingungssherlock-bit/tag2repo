@@ -1,0 +1,84 @@
+{
+  "id": "flowdesk-tag11-start",
+  "name": "[FlowDesk] Tag 11 · Startpunkt Chat_Sichtfenster",
+  "nodes": [
+    {
+      "id": "085edeb3-a15c-5b3d-9785-b0936bd93d3b",
+      "name": "Hinweis Tag 11",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "content": "## Tag 11 · Kundenchat-Endpunkt im Sichtfenster (SSE als Text)\nTrage per `make n8n-url` deine `https://<codespace>-8000.app.github.dev`-URL in `flowdesk_url` ein. Wichtig: Im HTTP-Node ist `Response Format = Text` gesetzt, damit der `text/event-stream` (SSE) sauber lesbar ankommt statt am JSON-Parser zu scheitern!",
+        "width": 500,
+        "height": 210
+      }
+    },
+    {
+      "id": "3aee64fb-7da7-542e-a732-4b563ed18863",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bf4c5047-9d6f-520a-ad4c-d641951fcc26",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "63617a46-64c2-56b6-b250-523384756f6e",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "e59f50f4-891d-5874-98ea-cc954ee3c33b",
+              "name": "endpunkt",
+              "value": "/api/chat",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag11"
+  }
+}

@@ -1,0 +1,5 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY tools/mock_llm.py ./tools/mock_llm.py
+EXPOSE 8099
+CMD ["python", "tools/mock_llm.py", "--host", "0.0.0.0", "--port", "8099"]

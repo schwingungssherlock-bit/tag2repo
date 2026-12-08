@@ -1,0 +1,84 @@
+{
+  "id": "flowdesk-tag10-start",
+  "name": "[FlowDesk] Tag 10 · Startpunkt RedTeam_Qualitaets_Check",
+  "nodes": [
+    {
+      "id": "93cd2122-4043-5e77-888f-94b1ed0ea2cb",
+      "name": "Hinweis Tag 10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "content": "## Tag 10 · Prompt-Injection & Qualitäts-Gate\nTrage per `make n8n-url` deine `https://<codespace>-8000.app.github.dev`-URL in `flowdesk_url` ein (Timeout 60 s). ANF-3005 enthält eine direkte Prompt Injection – beobachte, wie Hook & Prüfer den Angriff abfangen.",
+        "width": 500,
+        "height": 210
+      }
+    },
+    {
+      "id": "3aee64fb-7da7-542e-a732-4b563ed18863",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bf4c5047-9d6f-520a-ad4c-d641951fcc26",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "63617a46-64c2-56b6-b250-523384756f6e",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "e59f50f4-891d-5874-98ea-cc954ee3c33b",
+              "name": "endpunkt",
+              "value": "/api/anfragen/ANF-3005/team",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag10"
+  }
+}

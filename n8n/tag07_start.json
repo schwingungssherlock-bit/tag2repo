@@ -1,0 +1,171 @@
+{
+  "id": "flowdesk-tag07-start",
+  "name": "[FlowDesk] Tag 07 · Startpunkt Agent-Loop",
+  "nodes": [
+    {
+      "id": "30329233-022c-5f00-b2e5-12b7edc554e8",
+      "name": "Hinweis Tag 07",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        20
+      ],
+      "parameters": {
+        "content": "## Tag 07 · Die Agent-Loop von Hand (Ein-Port-Brücke `/mock/v1`)\nTrage per `make n8n-url` deine `https://<codespace>-8000.app.github.dev`-URL in **FlowDesk-Bruecke → `flowdesk_url`** ein: Über `={{ $json.flowdesk_url }}/mock/v1` testest du `mock-modell` und `mock-endlos` ohne Port 8099 zu öffnen (oder wechselst `basis_url` + Header Auth Credential auf EU Azure OpenAI).\nVerbinde die Rückkopplung von **Noch Schritte frei? (true)** zurück auf **Zustand** – genau das ist ein Agenten-Harness!",
+        "width": 520,
+        "height": 230
+      }
+    },
+    {
+      "id": "7af99b2b-7424-56cf-b775-5c704a0df787",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        140,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fad0da2b-373c-5fd2-9427-7208bf29eefa",
+      "name": "FlowDesk-Bruecke",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        320,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "760264dd-d007-53ff-a4d6-cc20f1a9ef98",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "b7e8064e-3369-5588-a3d1-db3e2db4556b",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b62bf256-0ce1-54e3-8894-9ec2c2d184f0",
+              "name": "basis_url",
+              "value": "={{ $json.flowdesk_url }}/mock/v1",
+              "type": "string"
+            },
+            {
+              "id": "59df605e-0773-5b09-a758-7c7431844c0d",
+              "name": "modell",
+              "value": "mock-modell",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "3df015a3-cb7a-5e36-a466-8ea7e3e9926c",
+      "name": "Verlauf anlegen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        280
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { basis_url: $json.basis_url, modell: $json.modell, schritt: 0, max_schritte: 3, messages: [{ role: 'system', content: 'Du bist der FlowDesk Service-Agent.' }, { role: 'user', content: 'Pruefe Vertrag VTR-2026-041 und Fehler WP-E04.' }], tools: [{ type: 'function', function: { name: 'vertrag_abfragen', description: 'Liest SLA eines Vertrags', parameters: { type: 'object', properties: { nummer: { type: 'string' } }, required: ['nummer'] } } }] } }];"
+      }
+    },
+    {
+      "id": "faba9318-f6fc-543e-ad40-e303f2575391",
+      "name": "Zustand",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": []
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "FlowDesk-Bruecke",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FlowDesk-Bruecke": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Verlauf anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verlauf anlegen": {
+      "main": [
+        [
+          {
+            "node": "Zustand",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag07"
+  }
+}

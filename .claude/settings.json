@@ -1,0 +1,16 @@
+{
+  "model": "sonnet",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .github/hooks/pre-tool-check.py"
+          }
+        ]
+      }
+    ]
+  }
+}

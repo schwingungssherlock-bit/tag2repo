@@ -1,0 +1,23 @@
+# Claude Code Kontext-Schutz (spart 5h-/Wochenkontingent und verhindert Kontext-Rauschen)
+node_modules/
+.git/
+dist/
+build/
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+package-lock.json
+data/traces/
+data/kosten.jsonl
+experiments/tag09_ausfuehrer_arena/ergebnis.md
+*.pptx
+*.docx
+*.xlsx
+*.png
+*.jpg
+*.pdf

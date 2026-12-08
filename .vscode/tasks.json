@@ -1,0 +1,78 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Mock-LLM (Port 8099)",
+      "type": "shell",
+      "command": "python tools/mock_llm.py",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "API Python (Port 8000)",
+      "type": "shell",
+      "command": "uvicorn flowdesk.main:app --reload --host 0.0.0.0 --port 8000",
+      "options": {
+        "cwd": "${workspaceFolder}/api-py"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "API TypeScript (Port 8000)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/api-ts"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Web-Oberfläche (Port 5173)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/web"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "FlowDesk Komplettstart (ab Tag 05)",
+      "dependsOn": [
+        "Mock-LLM (Port 8099)",
+        "API Python (Port 8000)",
+        "Web-Oberfläche (Port 5173)"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "FlowDesk Komplettstart TypeScript (ab Tag 05)",
+      "dependsOn": [
+        "Mock-LLM (Port 8099)",
+        "API TypeScript (Port 8000)",
+        "Web-Oberfläche (Port 5173)"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+  ]
+}

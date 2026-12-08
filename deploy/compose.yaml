@@ -1,0 +1,34 @@
+services:
+  mock-llm:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.mock
+    ports:
+      - "8099:8099"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8099/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.${BACKEND:-py}
+    depends_on:
+      mock-llm:
+        condition: service_healthy
+    ports:
+      - "8088:8000"
+    environment:
+      FLOWDESK_UMGEBUNG: staging
+      FLOWDESK_DB_PFAD: /tmp/flowdesk-staging.db
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-nordwerk-staging-secret}
+      LLM_BASE_URL: ${LLM_BASE_URL_STAGING:-http://mock-llm:8099/v1}
+      LLM_API_KEY: ${LLM_API_KEY_STAGING:-mock-key}
+      LLM_MODEL: ${LLM_MODEL_STAGING:-mock-modell}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL_STAGING:-mock-modell}
+      LLM_REASONING_EFFORT: none
+      LLM_TAGESBUDGET: ${LLM_TAGESBUDGET:-2.00}
+      LLM_BUDGET_STOPP: "1"
+      RATE_LIMIT_PRO_MINUTE: "20"

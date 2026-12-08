@@ -1,0 +1,2 @@
+# Optionale Multi-Agent-Framework-Abhängigkeit für die Tag-09-Ausführer-Arena (im Codespace vorinstalliert)
+crewai>=0.100.0

@@ -1,0 +1,108 @@
+{
+  "id": "flowdesk-tag03-start",
+  "name": "[FlowDesk] Tag 03 · Startpunkt Störungs-Webhook",
+  "nodes": [
+    {
+      "id": "6dd9f5b1-84c2-5213-86dc-6b94134e33ea",
+      "name": "Hinweis Tag 03",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "content": "## Tag 03 · Webhook-Architektur\nFühre `make n8n-url` im Codespace aus und setze deine `https://<codespace>-8000.app.github.dev`-URL in `flowdesk_url` ein.\nSimuliere drei Fälle: (1) gültige Störung, (2) falsches Secret (erwartet 401), (3) doppelter Idempotency-Key (erwartet 200 Duplikat).",
+        "width": 460,
+        "height": 210
+      }
+    },
+    {
+      "id": "3aee64fb-7da7-542e-a732-4b563ed18863",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a6132167-42f7-50bc-92a1-20131a72b6c5",
+      "name": "Stoerungs-Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3ee6e977-d1a4-5a32-8623-fff286902829",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "daf76946-1b18-533b-832c-b1915dbd7de6",
+              "name": "kunde_id",
+              "value": "K-101",
+              "type": "string"
+            },
+            {
+              "id": "2eba2e13-70a7-5cbc-b099-e5529d11b78d",
+              "name": "anlage_id",
+              "value": "NW-800-HH1",
+              "type": "string"
+            },
+            {
+              "id": "97dcb8ae-403a-576a-8010-81b0bfc79bbe",
+              "name": "stoerungscode",
+              "value": "WP-E04",
+              "type": "string"
+            },
+            {
+              "id": "6f62336e-ae3d-5cca-b0a2-406c8afe2567",
+              "name": "meldung",
+              "value": "Uebertemperatur am Vorlauf (74 C).",
+              "type": "string"
+            },
+            {
+              "id": "7b17950f-fa5c-538f-a7ce-eed1e8b9dcd7",
+              "name": "idempotency_key",
+              "value": "sim-tag03-001",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Stoerungs-Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "kurs": "KI advanced II – LowCode (cimdata)",
+    "tag": "tag03"
+  }
+}
