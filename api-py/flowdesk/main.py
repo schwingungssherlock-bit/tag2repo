@@ -87,11 +87,22 @@ def status() -> dict[str, Any]:
 
 
 @app.get("/api/anfragen")
-def anfragen_liste(flowdesk_session: str | None = Cookie(default=None)) -> list[dict[str, Any]]:
+def anfragen_liste(
+    flowdesk_session: str | None = Cookie(default=None),
+    prioritaet: str | None = None,
+) -> list[dict[str, Any]]:
+    # Optionaler Filter ?prioritaet=...; ohne Parameter bleibt das Verhalten unverändert.
+    if prioritaet is not None and prioritaet not in triage.ERLAUBTE_PRIORITAETEN:
+        erlaubt = ", ".join(["kritisch", "hoch", "normal", "niedrig"])
+        raise HTTPException(status_code=422, detail=f"Ungültige Priorität '{prioritaet}'. Erlaubt: {erlaubt}.")
     user = zugang.sitzung_pruefen(CONN, flowdesk_session)
     if user:
-        return zugang.anfragen_fuer_benutzer(CONN, user)
-    return [dict(r) for r in CONN.execute("SELECT * FROM anfragen ORDER BY erstellt_am DESC").fetchall()]
+        liste = zugang.anfragen_fuer_benutzer(CONN, user)
+    else:
+        liste = [dict(r) for r in CONN.execute("SELECT * FROM anfragen ORDER BY erstellt_am DESC").fetchall()]
+    if prioritaet is None:
+        return liste
+    return [a for a in liste if a["prioritaet"] == prioritaet]
 
 
 @app.post("/api/anfragen/{anfrage_id}/sla-bewerten")

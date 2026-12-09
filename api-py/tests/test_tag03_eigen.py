@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 API_PY = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(API_PY))
@@ -86,6 +87,76 @@ class WebhookSignaturUndReplayTest(unittest.TestCase):
     def test_ungueltiges_zeitstempelformat_wird_abgelehnt(self) -> None:
         with self.assertRaises(webhooks.WebhookValidierungsFehler):
             self._signiert_senden(self._payload(zeitstempel="gestern Mittag"), max_alter_sekunden=REPLAY_FENSTER)
+
+
+@mark
+class AnfragenPrioritaetsFilterTest(unittest.TestCase):
+    """GET /api/anfragen?prioritaet=... (optional, ohne Parameter unverändert)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        # flowdesk.main öffnet beim Import eine DB: vorher auf eine Temp-DB zeigen, damit keine echte DB berührt wird.
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls._pfad_alt = os.environ.get("FLOWDESK_DB_PFAD")
+        os.environ["FLOWDESK_DB_PFAD"] = str(Path(cls._tmp.name) / "import.db")
+        from fastapi.testclient import TestClient
+
+        from flowdesk import main
+
+        cls.main = main
+        cls.client = TestClient(main.app)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if cls._pfad_alt is None:
+            os.environ.pop("FLOWDESK_DB_PFAD", None)
+        else:
+            os.environ["FLOWDESK_DB_PFAD"] = cls._pfad_alt
+        cls._tmp.cleanup()
+
+    def setUp(self) -> None:
+        self._dbdir = tempfile.TemporaryDirectory()
+        self.conn = db.reset_datenbank(Path(self._dbdir.name) / "filter.db")
+        # Seed enthält ggf. keine kritische Anfrage: dann legt der Test selbst eine an.
+        if not self.conn.execute("SELECT 1 FROM anfragen WHERE prioritaet = 'kritisch'").fetchone():
+            self.conn.execute(
+                "INSERT INTO anfragen (id, kunde_id, vertrag_id, quelle, betreff, text, kategorie, prioritaet, status, erstellt_am) "
+                "VALUES ('ANF-TEST-KRIT', 'K-101', NULL, 'test', 'Testfall kritisch', 'Anlage steht.', 'stoerung', 'kritisch', 'neu', ?)",
+                (datetime.now(timezone.utc).isoformat(),),
+            )
+            self.conn.commit()
+        patcher = patch.object(self.main, "CONN", self.conn)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self) -> None:
+        self.conn.close()
+        self._dbdir.cleanup()
+
+    def test_mit_filter_liefert_nur_diese_prioritaet(self) -> None:
+        erwartet = [r["id"] for r in self.conn.execute(
+            "SELECT id FROM anfragen WHERE prioritaet = 'kritisch' ORDER BY erstellt_am DESC").fetchall()]
+        res = self.client.get("/api/anfragen", params={"prioritaet": "kritisch"})
+        self.assertEqual(res.status_code, 200)
+        daten = res.json()
+        self.assertGreater(len(daten), 0)
+        self.assertTrue(all(a["prioritaet"] == "kritisch" for a in daten))
+        self.assertEqual([a["id"] for a in daten], erwartet)
+
+    def test_ohne_filter_verhaelt_sich_wie_bisher(self) -> None:
+        erwartet = [dict(r) for r in self.conn.execute("SELECT * FROM anfragen ORDER BY erstellt_am DESC").fetchall()]
+        res = self.client.get("/api/anfragen")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), erwartet)
+
+    def test_ungueltiger_wert_liefert_422_mit_klarer_meldung(self) -> None:
+        for wert in ("dringend", "", "Kritisch"):
+            with self.subTest(wert=wert):
+                res = self.client.get("/api/anfragen", params={"prioritaet": wert})
+                self.assertEqual(res.status_code, 422)
+                detail = res.json()["detail"]
+                for erlaubt in ("kritisch", "hoch", "normal", "niedrig"):
+                    self.assertIn(erlaubt, detail)
 
 
 if __name__ == "__main__":
