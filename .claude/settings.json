@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .github/hooks/pre-tool-check.py"
+            "command": "python \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/.github/hooks/pre-tool-check.py\""
           }
         ]
       }
