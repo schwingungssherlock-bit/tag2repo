@@ -40,9 +40,108 @@ async function ladeListe<T>(url: string, setter: (daten: T[]) => void, setFehler
   }
 }
 
+// ---- Testlabor: Live-Testfälle gegen den Störungs-Webhook ----
+interface TestFall {
+  id: string;
+  titel: string;
+  erklaerung: string;
+  erwartet: number;
+  hinweis?: string;
+}
+
+const TEST_FAELLE: TestFall[] = [
+  { id: "secret-falsch", titel: "Falsches Secret", erklaerung: "Der Secret-Header passt nicht zum Server-Secret. Die Authentifizierung muss die Meldung ablehnen.", erwartet: 401 },
+  { id: "code-leer", titel: "Leerer Störungscode", erklaerung: "Secret stimmt, aber das Pflichtfeld stoerungscode ist leer. Die Schema-Validierung muss ablehnen.", erwartet: 422 },
+  { id: "gueltig", titel: "Gültige Meldung", erklaerung: "Alles korrekt (Secret, Pflichtfelder, Kunde K-101). Es wird eine neue Anfrage angelegt.", erwartet: 201 },
+  { id: "duplikat", titel: "Duplikat (gleicher Idempotency-Key)", erklaerung: "Zwei Aufrufe mit demselben X-Idempotency-Key. Der Status des zweiten Aufrufs zählt: nichts darf doppelt angelegt werden.", erwartet: 200 },
+  { id: "hmac-gueltig", titel: "HMAC-Signatur gültig (ohne Secret-Header)", erklaerung: "Authentifizierung nur über X-Flowdesk-Signature = sha256=HMAC über die rohen Body-Bytes (Web Crypto).", erwartet: 201 },
+  { id: "hmac-manipuliert", titel: "HMAC-Signatur manipuliert", erklaerung: "Der Body wird nach dem Signieren verändert. Die Signatur passt nicht mehr und muss abgelehnt werden.", erwartet: 401 },
+  {
+    id: "replay",
+    titel: "Zeitstempel 10 min alt (Replay)",
+    erklaerung: "Ein alter Zeitstempel müsste durch ein Replay-Fenster abgelehnt werden.",
+    erwartet: 422,
+    hinweis: "Bekannte Lücke: Die Route aktiviert den Replay-Schutz aktuell nicht (liefert 201). Rot zeigt hier die Lücke, nicht einen Fehler im Testlabor.",
+  },
+];
+
+interface TestErgebnis {
+  laeuft: boolean;
+  status: number | null;
+  fehler?: string;
+}
+
+function hex(buf: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// "sha256=" + HMAC-SHA256-Hex über die rohen UTF-8-Bytes des Body-Strings.
+async function hmacSignatur(secret: string, body: string): Promise<string> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("Web Crypto ist nur in sicheren Kontexten (HTTPS/localhost) verfügbar.");
+  const enc = new TextEncoder();
+  const key = await subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return "sha256=" + hex(await subtle.sign("HMAC", key, enc.encode(body)));
+}
+
+async function webhookSenden(body: string, headers: Record<string, string>): Promise<number> {
+  const res = await fetch("/api/webhooks/stoerung", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body,
+  });
+  return res.status;
+}
+
+// Führt einen Testfall aus und liefert den tatsächlichen HTTP-Status.
+async function testFallAusfuehren(id: string, secret: string, lauf: string): Promise<number> {
+  const payload = (meldungsText: string, extra: Record<string, string> = {}) => ({
+    kunde_id: "K-101",
+    anlage_id: `TESTLABOR-${lauf}`,
+    stoerungscode: "WP-E04",
+    meldung: `[Testlabor] ${meldungsText}`,
+    zeitstempel: new Date().toISOString(),
+    ...extra,
+  });
+  const key = () => `testlabor-${lauf}-${id}-${neuerKey()}`;
+
+  switch (id) {
+    case "secret-falsch":
+      return webhookSenden(JSON.stringify(payload("falsches Secret")), { "X-Flowdesk-Secret": `testlabor-falsch-${lauf}`, "X-Idempotency-Key": key() });
+    case "code-leer":
+      return webhookSenden(JSON.stringify(payload("leerer Code", { stoerungscode: "" })), { "X-Flowdesk-Secret": secret, "X-Idempotency-Key": key() });
+    case "gueltig":
+      return webhookSenden(JSON.stringify(payload("gültige Meldung")), { "X-Flowdesk-Secret": secret, "X-Idempotency-Key": key() });
+    case "duplikat": {
+      const body = JSON.stringify(payload("Duplikat"));
+      const headers = { "X-Flowdesk-Secret": secret, "X-Idempotency-Key": key() };
+      await webhookSenden(body, headers);
+      return webhookSenden(body, headers);
+    }
+    case "hmac-gueltig": {
+      const body = JSON.stringify(payload("HMAC gültig"));
+      return webhookSenden(body, { "X-Flowdesk-Signature": await hmacSignatur(secret, body), "X-Idempotency-Key": key() });
+    }
+    case "hmac-manipuliert": {
+      const signiert = payload("HMAC original");
+      const signatur = await hmacSignatur(secret, JSON.stringify(signiert));
+      const veraendert = JSON.stringify({ ...signiert, meldung: "[Testlabor] HMAC manipuliert" });
+      return webhookSenden(veraendert, { "X-Flowdesk-Signature": signatur, "X-Idempotency-Key": key() });
+    }
+    case "replay":
+      return webhookSenden(
+        JSON.stringify(payload("Zeitstempel 10 min alt", { zeitstempel: new Date(Date.now() - 10 * 60 * 1000).toISOString() })),
+        { "X-Flowdesk-Secret": secret, "X-Idempotency-Key": key() },
+      );
+    default:
+      throw new Error(`Unbekannter Testfall: ${id}`);
+  }
+}
+
 export function App() {
-  const [tab, setTab] = useState<"anfragen" | "melden" | "chat" | "freigaben">("anfragen");
+  const [tab, setTab] = useState<"anfragen" | "melden" | "chat" | "freigaben" | "testlabor">("anfragen");
   const [suche, setSuche] = useState("");
+  const [meldeSuche, setMeldeSuche] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [filterPrio, setFilterPrio] = useState("");
   const [secret, setSecret] = useState("");
@@ -51,6 +150,7 @@ export function App() {
   const [kundeAuswahl, setKundeAuswahl] = useState("");
   const [meldeInfo, setMeldeInfo] = useState("");
   const [meldeFehler, setMeldeFehler] = useState("");
+  const [neueId, setNeueId] = useState("");
   const [sendet, setSendet] = useState(false);
   const [anfragen, setAnfragen] = useState<Anfrage[]>([]);
   const [freigaben, setFreigaben] = useState<Freigabe[]>([]);
@@ -65,6 +165,8 @@ export function App() {
   const [freigabenFehler, setFreigabenFehler] = useState("");
   const [entscheidFehler, setEntscheidFehler] = useState("");
   const [zuletzt, setZuletzt] = useState<Date | null>(null);
+  const [testErgebnisse, setTestErgebnisse] = useState<Record<string, TestErgebnis>>({});
+  const [testBusy, setTestBusy] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   // Idempotency-Key gilt pro Formularinhalt: Wiederholung (z. B. nach Timeout) = gleicher Key, geänderte Eingabe = neuer Key.
   const idemRef = useRef<{ key: string; sig: string } | null>(null);
@@ -96,6 +198,15 @@ export function App() {
       )
       .sort((a, b) => (PRIO_RANG[a.prioritaet] ?? 9) - (PRIO_RANG[b.prioritaet] ?? 9));
   }, [anfragen, suche, filterStatus, filterPrio]);
+  // Eigene Suche für den Tab "Störung melden": nur Suchbegriff, kein Status-/Prioritätsfilter.
+  const meldeGefiltert = useMemo(() => {
+    const q = meldeSuche.trim().toLowerCase();
+    const treffer = anfragen
+      .filter((a) => !q || `${a.betreff} ${a.text}`.toLowerCase().includes(q))
+      .sort((a, b) => (PRIO_RANG[a.prioritaet] ?? 9) - (PRIO_RANG[b.prioritaet] ?? 9));
+    const sortiert = [...treffer.filter((a) => a.id === neueId), ...treffer.filter((a) => a.id !== neueId)];
+    return { anzahl: treffer.length, anzeige: q ? sortiert : sortiert.slice(0, 5) };
+  }, [anfragen, meldeSuche, neueId]);
   const statusWerte = useMemo(() => Array.from(new Set(anfragen.map((a) => a.status))), [anfragen]);
   const kundenIds = useMemo(
     () => Array.from(new Set(anfragen.map((a) => a.kunde_id).filter((k): k is string => !!k))).sort(),
@@ -132,6 +243,7 @@ export function App() {
             : `Störung angelegt: ${daten.anfrage_id} (Priorität ${daten.prioritaet}).`,
         );
         idemRef.current = null;
+        setNeueId(daten.anfrage_id ?? "");
         setMeldung({ kunde_id: "", anlage_id: "", stoerungscode: "", meldung: "" });
         setCodeAuswahl("");
         setKundeAuswahl("");
@@ -142,6 +254,24 @@ export function App() {
     } finally {
       setSendet(false);
     }
+  }
+
+  async function testAusloesen(ids: string[]) {
+    if (testBusy || !secret) return;
+    setTestBusy(true);
+    const lauf = Date.now().toString(36);
+    for (const id of ids) {
+      setTestErgebnisse((prev) => ({ ...prev, [id]: { laeuft: true, status: null } }));
+      try {
+        const status = await testFallAusfuehren(id, secret, lauf);
+        setTestErgebnisse((prev) => ({ ...prev, [id]: { laeuft: false, status } }));
+      } catch (err: any) {
+        const msg = err instanceof TypeError ? "Backend nicht erreichbar." : (err?.message ?? "Unbekannter Fehler.");
+        setTestErgebnisse((prev) => ({ ...prev, [id]: { laeuft: false, status: null, fehler: msg } }));
+      }
+    }
+    setTestBusy(false);
+    datenLaden();
   }
 
   async function chatSenden(e: React.FormEvent) {
@@ -219,6 +349,7 @@ export function App() {
           <button className={tab === "anfragen" ? "active" : ""} aria-current={tab === "anfragen" ? "page" : undefined} onClick={() => setTab("anfragen")}>Anfragen ({anfragen.length})</button>
           <button className={tab === "melden" ? "active" : ""} aria-current={tab === "melden" ? "page" : undefined} onClick={() => setTab("melden")}>Störung melden</button>
           <button className={tab === "chat" ? "active" : ""} aria-current={tab === "chat" ? "page" : undefined} onClick={() => setTab("chat")}>KI-Chat & Wissen</button>
+          <button className={tab === "testlabor" ? "active" : ""} aria-current={tab === "testlabor" ? "page" : undefined} onClick={() => setTab("testlabor")}>Testlabor</button>
           <button className={tab === "freigaben" ? "active" : ""} aria-current={tab === "freigaben" ? "page" : undefined} onClick={() => setTab("freigaben")}>Freigaben ({freigaben.filter((f) => f.status === "offen").length})</button>
         </nav>
       </header>
@@ -339,6 +470,29 @@ export function App() {
                 <button type="submit" disabled={sendet}>{sendet ? "Sende…" : "Störung melden"}</button>
               </div>
             </form>
+
+            <h3 className="form-title">Aktuelle Anfragen</h3>
+            {anfragenFehler && <p className="notice-err" role="alert">{anfragenFehler}</p>}
+            <div className="chat-form">
+              <input value={meldeSuche} onChange={(e) => setMeldeSuche(e.target.value)} placeholder="Filtern nach Betreff oder Text…" aria-label="Gemeldete Störungen filtern" />
+              <button type="button" onClick={datenLaden} disabled={laedt}>{laedt ? "Lädt…" : "Aktualisieren"}</button>
+            </div>
+            <p className="status" role="status" aria-live="polite">
+              {meldeGefiltert.anzahl} von {anfragen.length} Anfragen{meldeSuche.trim() ? "" : " (Top 5 ohne Suchbegriff)"}
+              {zuletzt && ` · zuletzt aktualisiert um ${zuletzt.toLocaleTimeString("de-DE")}`}
+            </p>
+            <section className="grid">
+              {meldeGefiltert.anzeige.map((a) => (
+                <article key={a.id} className="card" style={a.id === neueId ? { outline: "2px solid #2e7d32" } : undefined}>
+                  <div className="meta-row">
+                    <span className="badge">{a.id}</span>
+                    <span className="status">{a.status}{a.id === neueId ? " · neu" : ""}</span>
+                    <span className={`prio prio-${a.prioritaet}`}>{a.prioritaet}</span>
+                  </div>
+                  <h3>{a.betreff}</h3>
+                </article>
+              ))}
+            </section>
           </section>
         )}
 
@@ -368,6 +522,53 @@ export function App() {
                 </ul>
               </div>
             )}
+          </section>
+        )}
+
+        {tab === "testlabor" && (
+          <section className="card">
+            <h2 className="form-title">Testlabor: Störungs-Webhook</h2>
+            <div className="ai-notice">
+              Diese Tests senden echte Anfragen an <code>POST /api/webhooks/stoerung</code>. Erfolgreiche Fälle legen Testdaten an (Kunde K-101, Anlage <code>TESTLABOR-&lt;Lauf&gt;</code>, Meldung mit Präfix „[Testlabor]“).
+            </div>
+            <label className="field full">
+              <span>Webhook-Secret (geteilt mit „Störung melden“)</span>
+              <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" />
+              <small>Wird nicht gespeichert. Ohne Secret sind die Buttons gesperrt.</small>
+            </label>
+            <div className="actions">
+              <button type="button" onClick={() => testAusloesen(TEST_FAELLE.map((f) => f.id))} disabled={!secret || testBusy}>
+                {testBusy ? "Läuft…" : "Alle ausführen"}
+              </button>
+            </div>
+            <section className="grid">
+              {TEST_FAELLE.map((f, i) => {
+                const r = testErgebnisse[f.id];
+                const fertig = !!r && !r.laeuft && r.status !== null;
+                const ok = fertig && r.status === f.erwartet;
+                return (
+                  <article key={f.id} className="card">
+                    <div className="meta-row">
+                      <span className="badge">Fall {i + 1}</span>
+                      <span className="status">erwartet: {f.erwartet}</span>
+                    </div>
+                    <h3>{f.titel}</h3>
+                    <p>{f.erklaerung}</p>
+                    {f.hinweis && <p className="status">{f.hinweis}</p>}
+                    <div className="actions">
+                      <button type="button" onClick={() => testAusloesen([f.id])} disabled={!secret || testBusy}>Auslösen</button>
+                    </div>
+                    {r?.laeuft && <p className="status" role="status">Läuft…</p>}
+                    {fertig && (
+                      <p className={ok ? "notice-ok" : "notice-err"} role="status">
+                        {ok ? "OK" : "Abweichung"}: erwartet {f.erwartet}, tatsächlich {r.status}
+                      </p>
+                    )}
+                    {r?.fehler && <p className="notice-err" role="alert">{r.fehler}</p>}
+                  </article>
+                );
+              })}
+            </section>
           </section>
         )}
 

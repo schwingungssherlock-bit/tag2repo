@@ -1,0 +1,349 @@
+{
+  "name": "[FlowDesk] Tag 03 · Startpunkt Störungs-Webhook (Test-Cockpit)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Tag 03 · Webhook-Test-Cockpit (100 % ohne `curl`!)\n1. **FlowDesk starten & Port `8000` öffnen:** Starte im Codespace-Terminal **`make start`** (alle 3 Dienste + `[api]`-Live-Log in einem Terminal). Klicke dann unten im Reiter **PORTS** mit Rechtsklick auf Port **`8000` → Port Visibility → Public** und kopiere *Forwarded Address* (`https://<codespace>-8000.app.github.dev`) in **Stoerungs-Payload → `flowdesk_url`**. **Nach dem Testen unbedingt wieder auf Private stellen!**\n2. **FlowDesk Web-UI öffnen:** Klicke im Reiter **PORTS** bei Port **`5173`** auf das **Weltkugel-Symbol**, damit du neue rote Störungskarten (`ANF-WH-...`) live siehst.\n3. **Alle 4 Testfälle per Klick in `Stoerungs-Payload` ausprobieren:**\n   - **401 (Auth-Schutz):** `webhook_secret` auf `\"FALSCH\"` setzen → landet sichtbar im Fehler-Zweig.\n   - **422 (Schema-Check):** `webhook_secret` zurücksetzen, `stoerungscode` leer (`\"\"`) lassen → Fehler-Zweig.\n   - **201 (Neues Ticket):** `stoerungscode` wieder auf `\"WP-E04\"` → Erfolgs-Zweig + neue Karte im Web-UI!\n   - **200 (Duplikat-Schutz):** Sofort noch einmal mit gleichem `idempotency_key` (`sim-tag03-001`) starten → `duplikat: true`!\n4. **Am Nachmittag ausbauen:** Ergänze hinter **Webhook an FlowDesk senden** die Weiche **`Kritisch erkannt?`** (`prioritaet == kritisch`) sowie parallel den Kontroll-Abruf **`GET /api/anfragen`**.",
+        "height": 347,
+        "width": 860
+      },
+      "id": "25ff0a15-2ded-4d46-8ebd-0f1c8801a87d",
+      "name": "Hinweis Tag 03",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -304,
+        -240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a8b8af97-2fb9-48ba-b35b-001321ff4c2c",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3ee6e977-d1a4-5a32-8623-fff286902829",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "ffe70e7c-577a-54db-ae01-ee0ebc7b5bb4",
+              "name": "webhook_secret",
+              "value": "HIER-SECRET-EINTRAGEN",
+              "type": "string"
+            },
+            {
+              "id": "daf76946-1b18-533b-832c-b1915dbd7de6",
+              "name": "kunde_id",
+              "value": "K-101",
+              "type": "string"
+            },
+            {
+              "id": "2eba2e13-70a7-5cbc-b099-e5529d11b78d",
+              "name": "anlage_id",
+              "value": "NW-800-HH1",
+              "type": "string"
+            },
+            {
+              "id": "97dcb8ae-403a-576a-8010-81b0bfc79bbe",
+              "name": "stoerungscode",
+              "value": "WP-E04",
+              "type": "string"
+            },
+            {
+              "id": "6f62336e-ae3d-5cca-b0a2-406c8afe2567",
+              "name": "meldung",
+              "value": "Uebertemperatur am Vorlauf (74 C).",
+              "type": "string"
+            },
+            {
+              "id": "7b17950f-fa5c-538f-a7ce-eed1e8b9dcd7",
+              "name": "idempotency_key",
+              "value": "sim-tag03-003",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "56816e61-5d5d-4f73-acec-f76e727aa4d7",
+      "name": "Stoerungs-Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -64,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.flowdesk_url }}/api/webhooks/stoerung",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Flowdesk-Secret",
+              "value": "={{ $json.webhook_secret }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kunde_id: $json.kunde_id, anlage_id: $json.anlage_id, stoerungscode: $json.stoerungscode, meldung: $json.meldung, zeitstempel: new Date().toISOString() }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "79439af2-e7f4-49fd-b9a2-a5b166b38882",
+      "name": "Webhook an FlowDesk senden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        304
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "741ccf72-b43a-5162-99d6-328e4b246b0f",
+              "name": "anfrage_id",
+              "value": "={{ $json.anfrage_id }}",
+              "type": "string"
+            },
+            {
+              "id": "48b8ae9c-5925-5984-8036-f6e6eb683ec3",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "96a3f1dd-545e-5695-8c72-4109880f5d6f",
+              "name": "prioritaet",
+              "value": "={{ $json.prioritaet || 'bereits vorhanden (Duplikat)' }}",
+              "type": "string"
+            },
+            {
+              "id": "c1b3255f-eddd-5b49-8414-326ecdd45863",
+              "name": "duplikat",
+              "value": "={{ $json.duplikat ?? false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "726df63d-ed50-5cd1-ba05-f7ff7de96a95",
+              "name": "naechster_schritt",
+              "value": "Schau jetzt im FlowDesk Web-UI (Port 5173) auf die neue Karte!",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "20ab8265-a634-4421-aafd-b95b11cbea5a",
+      "name": "Erfolg (201/200) - Ticket im Web-UI pruefen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        608,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "03b0c0fb-fa7f-5a5a-a5e7-dc6ad0f4a252",
+              "name": "status",
+              "value": "abgelehnt",
+              "type": "string"
+            },
+            {
+              "id": "b99ec615-459c-5f46-add1-5250b394cf13",
+              "name": "http_fehler",
+              "value": "={{ $json.error?.message || $json.message || 'Unbekannter HTTP-Fehler' }}",
+              "type": "string"
+            },
+            {
+              "id": "e108a9af-4a18-5f9a-af7b-d56ccdd4d096",
+              "name": "hinweis",
+              "value": "401 = falsches Secret | 422 = Pflichtfeld fehlt",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "77bde80a-2089-4c81-aeb9-547cbdcd0072",
+      "name": "Fehler sichtbar abgefangen (401/422)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        384,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "af2ac970-1a62-469b-9b9c-4cf27d006e9d",
+              "leftValue": "={{ $json.prioritaet }}",
+              "rightValue": "kritisch",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        384,
+        304
+      ],
+      "id": "e4b297f3-c4d4-4ee2-852a-4ff1777cc3b9",
+      "name": "Kritisch erkannt?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Stoerungs-Payload').item.json.flowdesk_url }}/api/anfragen",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        384,
+        112
+      ],
+      "id": "14fa30e0-daf1-4227-85d7-56d01f4d5123",
+      "name": "Kontroll-Abruf GET /api/anfragen"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Stoerungs-Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stoerungs-Payload": {
+      "main": [
+        [
+          {
+            "node": "Webhook an FlowDesk senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook an FlowDesk senden": {
+      "main": [
+        [
+          {
+            "node": "Kontroll-Abruf GET /api/anfragen",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Kritisch erkannt?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fehler sichtbar abgefangen (401/422)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kritisch erkannt?": {
+      "main": [
+        [
+          {
+            "node": "Erfolg (201/200) - Ticket im Web-UI pruefen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erfolg (201/200) - Ticket im Web-UI pruefen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kontroll-Abruf GET /api/anfragen": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "dc33a300-79a3-407f-a224-d22941232c8a",
+  "meta": {
+    "instanceId": "e665d2f4ef6dfe1df3aedcc12e41fc5336fa92052da18b33cacf8c59e5cb80a4"
+  },
+  "nodeGroups": [],
+  "id": "KRfV63LIagoXyzGN",
+  "tags": []
+}
