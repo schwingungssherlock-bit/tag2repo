@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { parseSseChunk, type Quelle } from "./chatStream";
 
 interface Anfrage {
   id: string;
+  kunde_id?: string;
   betreff: string;
   text: string;
   kategorie: string;
@@ -19,8 +20,38 @@ interface Freigabe {
   status: string;
 }
 
+const PRIO_RANG: Record<string, number> = { kritisch: 0, hoch: 1, normal: 2 };
+
+// crypto.randomUUID() gibt es nur in sicheren Kontexten (HTTPS/localhost) – sonst Fallback.
+function neuerKey(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `fd-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+// Lädt eine Liste; Fehler betreffen nur diese Liste (die andere bleibt nutzbar).
+async function ladeListe<T>(url: string, setter: (daten: T[]) => void, setFehler: (msg: string) => void, name: string): Promise<boolean> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    setter(await res.json());
+    return true;
+  } catch {
+    setFehler(`${name} konnten nicht geladen werden. Läuft das FlowDesk-Backend?`);
+    return false;
+  }
+}
+
 export function App() {
-  const [tab, setTab] = useState<"anfragen" | "chat" | "freigaben">("anfragen");
+  const [tab, setTab] = useState<"anfragen" | "melden" | "chat" | "freigaben">("anfragen");
+  const [suche, setSuche] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterPrio, setFilterPrio] = useState("");
+  const [secret, setSecret] = useState("");
+  const [meldung, setMeldung] = useState({ kunde_id: "", anlage_id: "", stoerungscode: "", meldung: "" });
+  const [codeAuswahl, setCodeAuswahl] = useState("");
+  const [kundeAuswahl, setKundeAuswahl] = useState("");
+  const [meldeInfo, setMeldeInfo] = useState("");
+  const [meldeFehler, setMeldeFehler] = useState("");
+  const [sendet, setSendet] = useState(false);
   const [anfragen, setAnfragen] = useState<Anfrage[]>([]);
   const [freigaben, setFreigaben] = useState<Freigabe[]>([]);
   const [frage, setFrage] = useState("");
@@ -29,16 +60,89 @@ export function App() {
   const [quellen, setQuellen] = useState<Quelle[]>([]);
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState("");
+  const [laedt, setLaedt] = useState(false);
+  const [anfragenFehler, setAnfragenFehler] = useState("");
+  const [freigabenFehler, setFreigabenFehler] = useState("");
+  const [entscheidFehler, setEntscheidFehler] = useState("");
+  const [zuletzt, setZuletzt] = useState<Date | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Idempotency-Key gilt pro Formularinhalt: Wiederholung (z. B. nach Timeout) = gleicher Key, geänderte Eingabe = neuer Key.
+  const idemRef = useRef<{ key: string; sig: string } | null>(null);
 
-  const datenLaden = () => {
-    fetch("/api/anfragen").then((r) => r.json()).then(setAnfragen).catch(() => {});
-    fetch("/api/freigaben").then((r) => r.json()).then(setFreigaben).catch(() => {});
+  const datenLaden = async () => {
+    setLaedt(true);
+    setAnfragenFehler("");
+    setFreigabenFehler("");
+    const [anfragenOk, freigabenOk] = await Promise.all([
+      ladeListe<Anfrage>("/api/anfragen", setAnfragen, setAnfragenFehler, "Anfragen"),
+      ladeListe<Freigabe>("/api/freigaben", setFreigaben, setFreigabenFehler, "Freigaben"),
+    ]);
+    if (anfragenOk && freigabenOk) setZuletzt(new Date());
+    setLaedt(false);
   };
 
   useEffect(() => {
     datenLaden();
   }, []);
+
+  const gefiltert = useMemo(() => {
+    const q = suche.trim().toLowerCase();
+    return anfragen
+      .filter(
+        (a) =>
+          (!q || `${a.betreff} ${a.text}`.toLowerCase().includes(q)) &&
+          (!filterStatus || a.status === filterStatus) &&
+          (!filterPrio || a.prioritaet === filterPrio),
+      )
+      .sort((a, b) => (PRIO_RANG[a.prioritaet] ?? 9) - (PRIO_RANG[b.prioritaet] ?? 9));
+  }, [anfragen, suche, filterStatus, filterPrio]);
+  const statusWerte = useMemo(() => Array.from(new Set(anfragen.map((a) => a.status))), [anfragen]);
+  const kundenIds = useMemo(
+    () => Array.from(new Set(anfragen.map((a) => a.kunde_id).filter((k): k is string => !!k))).sort(),
+    [anfragen],
+  );
+  const prioWerte = useMemo(() => Array.from(new Set(anfragen.map((a) => a.prioritaet))), [anfragen]);
+
+  async function stoerungMelden(e: React.FormEvent) {
+    e.preventDefault();
+    if (sendet) return;
+    setSendet(true);
+    setMeldeInfo("");
+    setMeldeFehler("");
+    try {
+      const sig = JSON.stringify(meldung);
+      if (!idemRef.current || idemRef.current.sig !== sig) idemRef.current = { key: neuerKey(), sig };
+      const res = await fetch("/api/webhooks/stoerung", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Flowdesk-Secret": secret,
+          "X-Idempotency-Key": idemRef.current.key,
+        },
+        body: JSON.stringify({ ...meldung, zeitstempel: new Date().toISOString() }),
+      });
+      const daten = await res.json().catch(() => ({}));
+      if (res.status === 401) setMeldeFehler("Secret ungültig oder fehlt.");
+      else if (res.status === 422) setMeldeFehler(`Eingabe unvollständig oder ungültig: ${daten?.detail ?? "bitte Felder prüfen"}`);
+      else if (!res.ok) setMeldeFehler(`Fehler vom Backend (HTTP ${res.status}).`);
+      else {
+        setMeldeInfo(
+          daten.duplikat
+            ? `Diese Meldung war bereits erfasst: ${daten.anfrage_id} (Duplikat erkannt, nichts doppelt angelegt).`
+            : `Störung angelegt: ${daten.anfrage_id} (Priorität ${daten.prioritaet}).`,
+        );
+        idemRef.current = null;
+        setMeldung({ kunde_id: "", anlage_id: "", stoerungscode: "", meldung: "" });
+        setCodeAuswahl("");
+        setKundeAuswahl("");
+        datenLaden();
+      }
+    } catch {
+      setMeldeFehler("Verbindung zum FlowDesk-Backend fehlgeschlagen.");
+    } finally {
+      setSendet(false);
+    }
+  }
 
   async function chatSenden(e: React.FormEvent) {
     e.preventDefault();
@@ -86,11 +190,21 @@ export function App() {
   }
 
   async function entscheiden(id: string, status: "freigegeben" | "abgelehnt") {
-    await fetch(`/api/freigaben/${id}/entscheiden`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
+    setEntscheidFehler("");
+    try {
+      const res = await fetch(`/api/freigaben/${id}/entscheiden`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        setEntscheidFehler(res.status === 403 ? "Nur die Teamleitung darf Freigaben entscheiden." : `Entscheidung fehlgeschlagen (HTTP ${res.status}).`);
+        return;
+      }
+    } catch {
+      setEntscheidFehler("Entscheidung fehlgeschlagen: keine Verbindung zum Backend.");
+      return;
+    }
     datenLaden();
   }
 
@@ -102,25 +216,129 @@ export function App() {
           <h1>FlowDesk Service-Plattform</h1>
         </div>
         <nav className="tabs" aria-label="Hauptnavigation">
-          <button className={tab === "anfragen" ? "active" : ""} onClick={() => setTab("anfragen")}>Anfragen ({anfragen.length})</button>
-          <button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>KI-Chat & Wissen</button>
-          <button className={tab === "freigaben" ? "active" : ""} onClick={() => setTab("freigaben")}>Freigaben ({freigaben.filter((f) => f.status === "offen").length})</button>
+          <button className={tab === "anfragen" ? "active" : ""} aria-current={tab === "anfragen" ? "page" : undefined} onClick={() => setTab("anfragen")}>Anfragen ({anfragen.length})</button>
+          <button className={tab === "melden" ? "active" : ""} aria-current={tab === "melden" ? "page" : undefined} onClick={() => setTab("melden")}>Störung melden</button>
+          <button className={tab === "chat" ? "active" : ""} aria-current={tab === "chat" ? "page" : undefined} onClick={() => setTab("chat")}>KI-Chat & Wissen</button>
+          <button className={tab === "freigaben" ? "active" : ""} aria-current={tab === "freigaben" ? "page" : undefined} onClick={() => setTab("freigaben")}>Freigaben ({freigaben.filter((f) => f.status === "offen").length})</button>
         </nav>
       </header>
 
       <main className="content">
         {tab === "anfragen" && (
-          <section className="grid">
-            {anfragen.map((a) => (
-              <article key={a.id} className="card">
-                <div className="meta-row">
-                  <span className="badge">{a.id}</span>
-                  <span className={`prio prio-${a.prioritaet}`}>{a.prioritaet}</span>
+          <>
+            {anfragenFehler && <p className="notice-err" role="alert">{anfragenFehler}</p>}
+            <div className="chat-form">
+              <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Filtern nach Betreff oder Text…" aria-label="Anfragen filtern" />
+              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} aria-label="Status filtern">
+                <option value="">Alle Status</option>
+                {statusWerte.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <select value={filterPrio} onChange={(e) => setFilterPrio(e.target.value)} aria-label="Priorität filtern">
+                <option value="">Alle Prioritäten</option>
+                {prioWerte.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <button type="button" onClick={datenLaden} disabled={laedt}>{laedt ? "Lädt…" : "Aktualisieren"}</button>
+            </div>
+            <p className="status" role="status" aria-live="polite">
+              {gefiltert.length} von {anfragen.length} Anfragen
+              {zuletzt && ` · zuletzt aktualisiert um ${zuletzt.toLocaleTimeString("de-DE")}`}
+            </p>
+            {!laedt && !anfragenFehler && gefiltert.length === 0 && (
+              <p className="status">{anfragen.length === 0 ? "Noch keine Anfragen vorhanden." : "Keine Anfragen passen zum Filter."}</p>
+            )}
+            <section className="grid">
+              {gefiltert.map((a) => (
+                <article key={a.id} className="card">
+                  <div className="meta-row">
+                    <span className="badge">{a.id}</span>
+                    <span className="status">{a.status}</span>
+                    <span className={`prio prio-${a.prioritaet}`}>{a.prioritaet}</span>
+                  </div>
+                  <h3>{a.betreff}</h3>
+                  <p>{a.text}</p>
+                </article>
+              ))}
+            </section>
+          </>
+        )}
+
+        {tab === "melden" && (
+          <section className="card">
+            <h2 className="form-title">Störung melden</h2>
+            <form onSubmit={stoerungMelden} className="melde-form">
+              <label className="field full">
+                <span>Webhook-Secret</span>
+                <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" required />
+                <small>Wird nicht dauerhaft gespeichert und verschwindet beim Neuladen der Seite.</small>
+              </label>
+              <label className="field">
+                <span>Kunde</span>
+                <select
+                  value={kundeAuswahl}
+                  onChange={(e) => {
+                    setKundeAuswahl(e.target.value);
+                    setMeldung({ ...meldung, kunde_id: e.target.value === "__andere" ? "" : e.target.value });
+                  }}
+                  required
+                >
+                  <option value="">Kunde wählen…</option>
+                  {kundenIds.map((k) => <option key={k} value={k}>{k}</option>)}
+                  <option value="__andere">Andere Kunden-ID…</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Andere Kunden-ID</span>
+                <input
+                  value={kundeAuswahl === "__andere" ? meldung.kunde_id : ""}
+                  onChange={(e) => setMeldung({ ...meldung, kunde_id: e.target.value })}
+                  placeholder="z. B. K-101"
+                  disabled={kundeAuswahl !== "__andere"}
+                  required={kundeAuswahl === "__andere"}
+                />
+              </label>
+              <label className="field">
+                <span>Störungscode</span>
+                <select
+                  value={codeAuswahl}
+                  onChange={(e) => {
+                    setCodeAuswahl(e.target.value);
+                    setMeldung({ ...meldung, stoerungscode: e.target.value === "__sonstig" ? "" : e.target.value });
+                  }}
+                  required
+                >
+                  <option value="">Störungscode wählen…</option>
+                  <option value="WP-E04">WP-E04</option>
+                  <option value="NOT-AUS">NOT-AUS</option>
+                  <option value="__sonstig">Sonstiger Code…</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Eigener Störungscode</span>
+                <input
+                  value={codeAuswahl === "__sonstig" ? meldung.stoerungscode : ""}
+                  onChange={(e) => setMeldung({ ...meldung, stoerungscode: e.target.value })}
+                  placeholder="z. B. WP-E04"
+                  disabled={codeAuswahl !== "__sonstig"}
+                  required={codeAuswahl === "__sonstig"}
+                />
+              </label>
+              <label className="field full">
+                <span>Anlagen-ID</span>
+                <input value={meldung.anlage_id} onChange={(e) => setMeldung({ ...meldung, anlage_id: e.target.value })} placeholder="Kennung der betroffenen Anlage" required />
+              </label>
+              <label className="field full">
+                <span>Meldung</span>
+                <textarea rows={4} value={meldung.meldung} onChange={(e) => setMeldung({ ...meldung, meldung: e.target.value })} placeholder="Was ist passiert?" required />
+                <small>Bitte keine personenbezogenen Daten (Namen, Telefonnummern, E-Mail-Adressen) eintragen. Die Meldung wird gespeichert.</small>
+              </label>
+              <div className="form-footer full">
+                <div>
+                  {meldeInfo && <p className="notice-ok" role="status">{meldeInfo}</p>}
+                  {meldeFehler && <p className="notice-err" role="alert">{meldeFehler}</p>}
                 </div>
-                <h3>{a.betreff}</h3>
-                <p>{a.text}</p>
-              </article>
-            ))}
+                <button type="submit" disabled={sendet}>{sendet ? "Sende…" : "Störung melden"}</button>
+              </div>
+            </form>
           </section>
         )}
 
@@ -155,6 +373,8 @@ export function App() {
 
         {tab === "freigaben" && (
           <section className="grid">
+            {freigabenFehler && <p className="notice-err" role="alert">{freigabenFehler}</p>}
+            {entscheidFehler && <p className="notice-err" role="alert">{entscheidFehler}</p>}
             {freigaben.length === 0 && <p className="status">Aktuell liegen keine offenen Freigaben vor.</p>}
             {freigaben.map((f) => (
               <article key={f.id} className="card">

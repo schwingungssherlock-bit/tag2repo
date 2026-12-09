@@ -29,6 +29,24 @@ button.stop { background: #a83232; }
 .ai-notice { background: #efeaf6; border-left: 4px solid var(--violet); padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
 .chat-form { display: flex; gap: 8px; margin-bottom: 10px; }
 .chat-form input { flex: 1; padding: 10px; border: 1px solid var(--rule); border-radius: 6px; font-size: 15px; }
+.chat-form select, .melde-form select { padding: 10px 32px 10px 10px; border: 1px solid var(--rule); border-radius: 6px; font-size: 15px; font-family: inherit; background: #fff; color: var(--ink); }
+.form-title { margin: 0 0 14px; color: var(--deep); font-size: 18px; }
+.melde-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.melde-form .full { grid-column: 1 / -1; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field > span { font-size: 13px; font-weight: 700; color: var(--deep); }
+.field small { font-size: 12px; color: #5a6572; }
+.melde-form input, .melde-form textarea { padding: 10px; border: 1px solid var(--rule); border-radius: 6px; font-size: 15px; font-family: inherit; background: #fff; color: var(--ink); }
+.melde-form textarea { resize: vertical; }
+.melde-form input:disabled { background: #f1f4f8; color: #8a95a1; cursor: not-allowed; }
+.melde-form input::placeholder, .melde-form textarea::placeholder { color: #8a95a1; }
+.melde-form input:focus, .melde-form select:focus, .melde-form textarea:focus { outline: 2px solid var(--petrol); outline-offset: 0; border-color: var(--petrol); }
+.form-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.form-footer p { margin: 0; }
+.form-footer button:disabled { opacity: 0.6; cursor: default; }
+.notice-ok { background: #e7f4ee; border-left: 4px solid var(--green); padding: 8px 12px; font-size: 13px; }
+.notice-err { background: #fcecec; border-left: 4px solid #a83232; padding: 8px 12px; font-size: 13px; font-weight: 700; color: #a83232; }
+@media (max-width: 640px) { .melde-form { grid-template-columns: 1fr; } }
 .answer { background: #f1f4f8; padding: 14px; border-radius: 6px; line-height: 1.5; margin: 10px 0; }
 .sources { background: #e7f4ee; border-left: 4px solid var(--green); padding: 10px 12px; font-size: 13px; }
 .status { color: #5a6572; font-size: 13px; }
