@@ -20,6 +20,22 @@ interface Freigabe {
   status: string;
 }
 
+interface TriageErgebnis {
+  kategorie: string;
+  prioritaet: string;
+  zusammenfassung: string;
+  naechster_schritt: string;
+  input_tokens: number;
+  output_tokens: number;
+  kosten_usd: number;
+}
+
+interface TriageZustand {
+  laeuft: boolean;
+  ergebnis?: TriageErgebnis;
+  fehler?: string;
+}
+
 const PRIO_RANG: Record<string, number> = { kritisch: 0, hoch: 1, normal: 2, niedrig: 3 };
 // Alle vom Backend erlaubten Prioritäten (api-py/flowdesk/triage.py), in Rangfolge – auch wenn aktuell keine Anfrage so eingestuft ist.
 const PRIO_ALLE = ["kritisch", "hoch", "normal", "niedrig"];
@@ -214,6 +230,8 @@ export function App() {
   const [zuletzt, setZuletzt] = useState<Date | null>(null);
   const [testErgebnisse, setTestErgebnisse] = useState<Record<string, TestErgebnis>>({});
   const [testBusy, setTestBusy] = useState(false);
+  // KI-Triage-Vorschläge pro Anfrage-ID; bleiben bei datenLaden() erhalten (nur bis Seiten-Reload).
+  const [triage, setTriage] = useState<Record<string, TriageZustand>>({});
   const abortRef = useRef<AbortController | null>(null);
   // Idempotency-Key gilt pro Formularinhalt: Wiederholung (z. B. nach Timeout) = gleicher Key, geänderte Eingabe = neuer Key.
   const idemRef = useRef<{ key: string; sig: string } | null>(null);
@@ -239,7 +257,7 @@ export function App() {
     return anfragen
       .filter(
         (a) =>
-          (!q || `${a.betreff} ${a.text}`.toLowerCase().includes(q)) &&
+          (!q || `${a.id} ${a.betreff} ${a.text}`.toLowerCase().includes(q)) &&
           (!filterStatus || a.status === filterStatus) &&
           (!filterPrio || a.prioritaet === filterPrio),
       )
@@ -249,7 +267,7 @@ export function App() {
   const meldeGefiltert = useMemo(() => {
     const q = meldeSuche.trim().toLowerCase();
     const treffer = anfragen
-      .filter((a) => !q || `${a.betreff} ${a.text}`.toLowerCase().includes(q))
+      .filter((a) => !q || `${a.id} ${a.betreff} ${a.text}`.toLowerCase().includes(q))
       .sort((a, b) => (PRIO_RANG[a.prioritaet] ?? 9) - (PRIO_RANG[b.prioritaet] ?? 9));
     const sortiert = [...treffer.filter((a) => a.id === neueId), ...treffer.filter((a) => a.id !== neueId)];
     return { anzahl: treffer.length, anzeige: q ? sortiert : sortiert.slice(0, 5) };
@@ -303,6 +321,23 @@ export function App() {
       setMeldeFehler("Verbindung zum FlowDesk-Backend fehlgeschlagen.");
     } finally {
       setSendet(false);
+    }
+  }
+
+  async function triagieren(id: string) {
+    if (triage[id]?.laeuft) return;
+    setTriage((prev) => ({ ...prev, [id]: { laeuft: true, ergebnis: prev[id]?.ergebnis } }));
+    try {
+      const res = await fetch(`/api/anfragen/${encodeURIComponent(id)}/triage`, { method: "POST" });
+      const daten = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const detail = typeof daten?.detail === "string" ? daten.detail : "Unbekannter Fehler";
+        setTriage((prev) => ({ ...prev, [id]: { laeuft: false, ergebnis: prev[id]?.ergebnis, fehler: `HTTP ${res.status}: ${detail}` } }));
+        return;
+      }
+      setTriage((prev) => ({ ...prev, [id]: { laeuft: false, ergebnis: daten as TriageErgebnis } }));
+    } catch {
+      setTriage((prev) => ({ ...prev, [id]: { laeuft: false, ergebnis: prev[id]?.ergebnis, fehler: "Keine Verbindung zum Backend." } }));
     }
   }
 
@@ -409,7 +444,7 @@ export function App() {
           <>
             {anfragenFehler && <p className="notice-err" role="alert">{anfragenFehler}</p>}
             <div className="chat-form">
-              <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Filtern nach Betreff oder Text…" aria-label="Anfragen filtern" />
+              <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Filtern nach ID, Betreff oder Text…" aria-label="Anfragen filtern" />
               <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} aria-label="Status filtern">
                 <option value="">Alle Status</option>
                 {statusWerte.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -437,6 +472,25 @@ export function App() {
                   </div>
                   <h3>{a.betreff}</h3>
                   <AnfrageText text={a.text} />
+                  <div className="actions">
+                    <button type="button" onClick={() => triagieren(a.id)} disabled={triage[a.id]?.laeuft}>
+                      {triage[a.id]?.laeuft ? "Triage läuft…" : triage[a.id]?.ergebnis ? "Erneut triagieren" : "KI-Triage"}
+                    </button>
+                  </div>
+                  {triage[a.id]?.fehler && <p className="notice-err" role="alert">{triage[a.id]?.fehler}</p>}
+                  {triage[a.id]?.ergebnis && (
+                    <div className="triage" aria-label="KI-Triage-Vorschlag">
+                      <div className="meta-row">
+                        <span className="badge">{triage[a.id]!.ergebnis!.kategorie}</span>
+                        <span className={`prio prio-${triage[a.id]!.ergebnis!.prioritaet}`}>{triage[a.id]!.ergebnis!.prioritaet}</span>
+                      </div>
+                      <p>{triage[a.id]!.ergebnis!.zusammenfassung}</p>
+                      <p className="schritt"><strong>Nächster Schritt:</strong> {triage[a.id]!.ergebnis!.naechster_schritt}</p>
+                      <p className="status">
+                        Tokens: {triage[a.id]!.ergebnis!.input_tokens} in / {triage[a.id]!.ergebnis!.output_tokens} out · Kosten: ${Number(triage[a.id]!.ergebnis!.kosten_usd).toFixed(6)} · nur Vorschlag
+                      </p>
+                    </div>
+                  )}
                 </article>
               ))}
             </section>
@@ -524,7 +578,7 @@ export function App() {
             <h3 className="form-title">Aktuelle Anfragen</h3>
             {anfragenFehler && <p className="notice-err" role="alert">{anfragenFehler}</p>}
             <div className="chat-form">
-              <input value={meldeSuche} onChange={(e) => setMeldeSuche(e.target.value)} placeholder="Filtern nach Betreff oder Text…" aria-label="Gemeldete Störungen filtern" />
+              <input value={meldeSuche} onChange={(e) => setMeldeSuche(e.target.value)} placeholder="Filtern nach ID, Betreff oder Text…" aria-label="Gemeldete Störungen filtern" />
               <button type="button" onClick={datenLaden} disabled={laedt}>{laedt ? "Lädt…" : "Aktualisieren"}</button>
             </div>
             <p className="status" role="status" aria-live="polite">

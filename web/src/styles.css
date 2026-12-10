@@ -60,3 +60,6 @@ button.stop { background: #a83232; }
 .tag-warn { background: #fdf3e7; color: var(--amber); }
 .schritt { border-left: 3px solid var(--rule); padding-left: 8px; }
 .original { color: #5a6572; font-size: 13px; font-style: italic; }
+
+.triage { margin-top: 10px; padding: 8px 12px; background: #f3f6fa; border-left: 4px solid #3a6ea5; font-size: 13px; }
+.triage p { margin: 6px 0; }
