@@ -20,11 +20,58 @@ interface Freigabe {
   status: string;
 }
 
-const PRIO_RANG: Record<string, number> = { kritisch: 0, hoch: 1, normal: 2 };
+const PRIO_RANG: Record<string, number> = { kritisch: 0, hoch: 1, normal: 2, niedrig: 3 };
+// Alle vom Backend erlaubten Prioritäten (api-py/flowdesk/triage.py), in Rangfolge – auch wenn aktuell keine Anfrage so eingestuft ist.
+const PRIO_ALLE = ["kritisch", "hoch", "normal", "niedrig"];
 
 // crypto.randomUUID() gibt es nur in sicheren Kontexten (HTTPS/localhost) – sonst Fallback.
 function neuerKey(): string {
   return globalThis.crypto?.randomUUID?.() ?? `fd-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+// Gliedert Anfragetexte der Form "[TAG] [TAG] Aussage — Naechster Schritt: … | Original: …" nur für die Anzeige.
+// Texte ohne diese Marker bleiben unverändert (reiner Fließtext).
+export function anfrageTextZerlegen(text: string): { tags: string[]; aussage: string; schritt?: string; original?: string } {
+  let rest = text.trim();
+  const tags: string[] = [];
+  for (let m = rest.match(/^\[([^\]]+)\]\s*/); m; m = rest.match(/^\[([^\]]+)\]\s*/)) {
+    tags.push(m[1].trim());
+    rest = rest.slice(m[0].length);
+  }
+  let original: string | undefined;
+  const oi = rest.search(/\s\|\sOriginal:\s/);
+  if (oi >= 0) {
+    original = rest.slice(oi).replace(/^\s\|\sOriginal:\s*/, "").trim();
+    rest = rest.slice(0, oi);
+  }
+  let schritt: string | undefined;
+  const si = rest.search(/\s[—–-]\sN(?:ä|ae)chster Schritt:\s/i);
+  if (si >= 0) {
+    schritt = rest.slice(si).replace(/^\s[—–-]\sN(?:ä|ae)chster Schritt:\s*/i, "").trim();
+    rest = rest.slice(0, si);
+  }
+  return { tags, aussage: rest.trim(), schritt, original };
+}
+
+function AnfrageText({ text }: { text: string }) {
+  const { tags, aussage, schritt, original } = anfrageTextZerlegen(text);
+  if (!tags.length && !schritt && !original) return <p>{text}</p>;
+  return (
+    <div className="anfrage-text">
+      {tags.length > 0 && (
+        <div className="tag-row">
+          {tags.map((t) => (
+            <span key={t} className={`tag ${/sofort|prüfen|pruefen/i.test(t) ? "tag-warn" : ""}`}>{t}</span>
+          ))}
+        </div>
+      )}
+      {aussage && <p>{aussage}</p>}
+      {schritt && (
+        <p className="schritt"><strong>Nächster Schritt:</strong> {schritt}</p>
+      )}
+      {original && <p className="original">Original: {original}</p>}
+    </div>
+  );
 }
 
 // Lädt eine Liste; Fehler betreffen nur diese Liste (die andere bleibt nutzbar).
@@ -212,7 +259,10 @@ export function App() {
     () => Array.from(new Set(anfragen.map((a) => a.kunde_id).filter((k): k is string => !!k))).sort(),
     [anfragen],
   );
-  const prioWerte = useMemo(() => Array.from(new Set(anfragen.map((a) => a.prioritaet))), [anfragen]);
+  const prioWerte = useMemo(
+    () => Array.from(new Set([...PRIO_ALLE, ...anfragen.map((a) => a.prioritaet)])),
+    [anfragen],
+  );
 
   async function stoerungMelden(e: React.FormEvent) {
     e.preventDefault();
@@ -347,7 +397,7 @@ export function App() {
         </div>
         <nav className="tabs" aria-label="Hauptnavigation">
           <button className={tab === "anfragen" ? "active" : ""} aria-current={tab === "anfragen" ? "page" : undefined} onClick={() => setTab("anfragen")}>Anfragen ({anfragen.length})</button>
-          <button className={tab === "melden" ? "active" : ""} aria-current={tab === "melden" ? "page" : undefined} onClick={() => setTab("melden")}>Störung melden</button>
+          <button className={tab === "melden" ? "active" : ""} aria-current={tab === "melden" ? "page" : undefined} onClick={() => setTab("melden")}>Melden & Status</button>
           <button className={tab === "chat" ? "active" : ""} aria-current={tab === "chat" ? "page" : undefined} onClick={() => setTab("chat")}>KI-Chat & Wissen</button>
           <button className={tab === "testlabor" ? "active" : ""} aria-current={tab === "testlabor" ? "page" : undefined} onClick={() => setTab("testlabor")}>Testlabor</button>
           <button className={tab === "freigaben" ? "active" : ""} aria-current={tab === "freigaben" ? "page" : undefined} onClick={() => setTab("freigaben")}>Freigaben ({freigaben.filter((f) => f.status === "offen").length})</button>
@@ -386,7 +436,7 @@ export function App() {
                     <span className={`prio prio-${a.prioritaet}`}>{a.prioritaet}</span>
                   </div>
                   <h3>{a.betreff}</h3>
-                  <p>{a.text}</p>
+                  <AnfrageText text={a.text} />
                 </article>
               ))}
             </section>

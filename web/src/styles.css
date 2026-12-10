@@ -26,6 +26,7 @@ button.stop { background: #a83232; }
 .prio-kritisch { background: #fcecec; color: #a83232; }
 .prio-hoch { background: #fdf3e7; color: var(--amber); }
 .prio-normal { background: #e7f4ee; color: var(--green); }
+.prio-niedrig { background: #eef2f7; color: #5a6572; }
 .ai-notice { background: #efeaf6; border-left: 4px solid var(--violet); padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
 .chat-form { display: flex; gap: 8px; margin-bottom: 10px; }
 .chat-form input { flex: 1; padding: 10px; border: 1px solid var(--rule); border-radius: 6px; font-size: 15px; }
@@ -53,3 +54,9 @@ button.stop { background: #a83232; }
 .error { color: #a83232; font-weight: 700; }
 .code { background: #f1f4f8; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
 .actions { display: flex; gap: 8px; margin-top: 10px; }
+.anfrage-text p { margin: 6px 0; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.tag { background: #eef2f7; color: #3d4752; border-radius: 4px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+.tag-warn { background: #fdf3e7; color: var(--amber); }
+.schritt { border-left: 3px solid var(--rule); padding-left: 8px; }
+.original { color: #5a6572; font-size: 13px; font-style: italic; }
