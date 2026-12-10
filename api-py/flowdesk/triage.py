@@ -138,10 +138,13 @@ def vertrag_abfragen(conn: sqlite3.Connection, nummer: str, *, erlaubte_kunde_id
 
 
 def ersatzgeraete_suchen(conn: sqlite3.Connection, suchbegriff: str, limit: int = 5) -> dict[str, Any]:
-    q = f"%{suchbegriff.strip()}%"
+    # LIKE-Platzhalter (% _) und Escape-Zeichen im Suchbegriff neutralisieren, damit sie wörtlich gesucht werden.
+    roh = suchbegriff.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    q = f"%{roh}%"
     rows = conn.execute(
         "SELECT artikel_nr, bezeichnung, kategorie, preis_eur, bestand, kompatibel_mit "
-        "FROM ersatzgeraete WHERE bezeichnung LIKE ? OR kategorie LIKE ? OR kompatibel_mit LIKE ? OR artikel_nr LIKE ? LIMIT ?",
+        "FROM ersatzgeraete WHERE bezeichnung LIKE ? ESCAPE '\\' OR kategorie LIKE ? ESCAPE '\\' "
+        "OR kompatibel_mit LIKE ? ESCAPE '\\' OR artikel_nr LIKE ? ESCAPE '\\' LIMIT ?",
         (q, q, q, q, limit),
     ).fetchall()
     return {"anzahl": len(rows), "treffer": [dict(r) for r in rows]}
