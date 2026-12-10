@@ -148,6 +148,17 @@ export function hmacSignatur(raw: string, secret?: string): string {
   return "sha256=" + crypto.createHmac("sha256", s).update(raw).digest("hex");
 }
 
+const KRITISCHE_CODES = ["WP-E04", "NOT-AUS"];
+const UNKRITISCHE_STICHWORTE = ["wartung", "filter", "wp-w02"];
+const KRITISCHE_STICHWORTE = ["uebertemperatur", "übertemperatur", "sicherheitsabschaltung", "rauch", "wasser", "ausfall"];
+const PRUEFHINWEIS = "Code und Meldung widersprüchlich – bitte manuell prüfen";
+
+export function widerspruchPruefen(code: string, meldung: string, anlageId = ""): boolean {
+  if (!KRITISCHE_CODES.includes(code)) return false;
+  const m = `${meldung} ${anlageId}`.toLowerCase();
+  return UNKRITISCHE_STICHWORTE.some((k) => m.includes(k)) && !KRITISCHE_STICHWORTE.some((k) => m.includes(k));
+}
+
 export function stoerungWebhook(
   db: DatabaseSync,
   payload: Record<string, any>,
@@ -179,7 +190,9 @@ export function stoerungWebhook(
 
   const id = `ANF-WH-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
   const code = String(payload.stoerungscode).toUpperCase();
-  const prio = ["WP-E04", "NOT-AUS"].includes(code) ? "kritisch" : "hoch";
+  const prio = KRITISCHE_CODES.includes(code) ? "kritisch" : "hoch";
+  const widerspruch = widerspruchPruefen(code, String(payload.meldung), String(payload.anlage_id));
+  const meldungText = widerspruch ? `[PRÜFEN: Code/Meldung widersprüchlich] ${payload.meldung}` : String(payload.meldung);
   db.prepare(
     "INSERT INTO anfragen (id, kunde_id, vertrag_id, quelle, betreff, text, kategorie, prioritaet, status, idempotency_key, erstellt_am) VALUES (?, ?, ?, 'webhook', ?, ?, 'stoerung', ?, 'neu', ?, ?)"
   ).run(
@@ -187,13 +200,16 @@ export function stoerungWebhook(
     payload.kunde_id,
     vertrag?.id ?? null,
     `Webhook-Störung ${code} (${payload.anlage_id})`,
-    String(payload.meldung),
+    meldungText,
     prio,
     opts.idempotencyKey ?? null,
     new Date().toISOString()
   );
-  auditSchreiben(db, "webhook", "stoerung_angelegt", id, "erfolg", { code });
-  return { code: 201, body: { anfrage_id: id, status: "neu", prioritaet: prio, duplikat: false } };
+  auditSchreiben(db, "webhook", "stoerung_angelegt", id, "erfolg", { code, ...(widerspruch ? { widerspruch: true } : {}) });
+  return {
+    code: 201,
+    body: { anfrage_id: id, status: "neu", prioritaet: prio, duplikat: false, ...(widerspruch ? { pruefhinweis: PRUEFHINWEIS } : {}) },
+  };
 }
 
 export function triageJsonValidieren(rawText: string) {

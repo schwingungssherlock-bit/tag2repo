@@ -84,6 +84,28 @@ class WebhookSignaturUndReplayTest(unittest.TestCase):
         with self.assertRaises(webhooks.WebhookValidierungsFehler):
             self._signiert_senden(self._payload(alter_sekunden=310), max_alter_sekunden=REPLAY_FENSTER)
 
+    def test_widerspruch_code_meldung_bleibt_kritisch_mit_pruefhinweis(self) -> None:
+        payload = {**self._payload(), "meldung": "Filterwartung"}
+        code, body = self._signiert_senden(payload)
+        self.assertEqual(code, 201)
+        self.assertEqual(body["prioritaet"], "kritisch")
+        self.assertIn("pruefhinweis", body)
+        text = self.conn.execute("SELECT text FROM anfragen WHERE id = ?", (body["anfrage_id"],)).fetchone()["text"]
+        self.assertTrue(text.startswith("[PRÜFEN"))
+
+    def test_widerspruch_wird_auch_in_anlage_id_erkannt(self) -> None:
+        payload = {**self._payload(), "anlage_id": "Filterwartung", "meldung": "ist fällig"}
+        code, body = self._signiert_senden(payload)
+        self.assertEqual(code, 201)
+        self.assertEqual(body["prioritaet"], "kritisch")
+        self.assertIn("pruefhinweis", body)
+
+    def test_echte_uebertemperatur_hat_keinen_pruefhinweis(self) -> None:
+        code, body = self._signiert_senden(self._payload())
+        self.assertEqual(code, 201)
+        self.assertEqual(body["prioritaet"], "kritisch")
+        self.assertNotIn("pruefhinweis", body)
+
     def test_ungueltiges_zeitstempelformat_wird_abgelehnt(self) -> None:
         with self.assertRaises(webhooks.WebhookValidierungsFehler):
             self._signiert_senden(self._payload(zeitstempel="gestern Mittag"), max_alter_sekunden=REPLAY_FENSTER)

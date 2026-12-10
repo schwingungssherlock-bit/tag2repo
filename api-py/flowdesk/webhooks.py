@@ -15,6 +15,20 @@ from .db import audit_schreiben
 PFLICHTFELDER = ("kunde_id", "anlage_id", "stoerungscode", "meldung", "zeitstempel")
 
 
+KRITISCHE_CODES = {"WP-E04", "NOT-AUS"}
+UNKRITISCHE_STICHWORTE = ("wartung", "filter", "wp-w02")
+KRITISCHE_STICHWORTE = ("uebertemperatur", "übertemperatur", "sicherheitsabschaltung", "rauch", "wasser", "ausfall")
+PRUEFHINWEIS = "Code und Meldung widersprüchlich – bitte manuell prüfen"
+
+
+def widerspruch_pruefen(code: str, meldung: str, anlage_id: str = "") -> bool:
+    """True, wenn ein kritischer Code mit einer offenbar harmlosen Meldung/Anlagenbezeichnung kommt (Priorität bleibt kritisch)."""
+    if code not in KRITISCHE_CODES:
+        return False
+    m = f"{meldung} {anlage_id}".lower()
+    return any(k in m for k in UNKRITISCHE_STICHWORTE) and not any(k in m for k in KRITISCHE_STICHWORTE)
+
+
 class WebhookAuthFehler(PermissionError):
     pass
 
@@ -89,7 +103,9 @@ def stoerung_webhook_verarbeiten(
     vertrag = conn.execute("SELECT id FROM vertraege WHERE kunde_id = ? LIMIT 1", (payload["kunde_id"],)).fetchone()
     anfrage_id = f"ANF-WH-{uuid.uuid4().hex[:6].upper()}"
     code = str(payload["stoerungscode"]).upper()
-    prioritaet = "kritisch" if code in {"WP-E04", "NOT-AUS"} else "hoch"
+    prioritaet = "kritisch" if code in KRITISCHE_CODES else "hoch"
+    widerspruch = widerspruch_pruefen(code, str(payload["meldung"]), str(payload["anlage_id"]))
+    meldung_text = f"[PRÜFEN: Code/Meldung widersprüchlich] {payload['meldung']}" if widerspruch else str(payload["meldung"])
     betreff = f"Webhook-Störung {code} ({payload['anlage_id']})"
 
     conn.execute(
@@ -100,17 +116,20 @@ def stoerung_webhook_verarbeiten(
             payload["kunde_id"],
             vertrag["id"] if vertrag else None,
             betreff,
-            str(payload["meldung"]),
+            meldung_text,
             prioritaet,
             idempotency_key,
             datetime.now(timezone.utc).isoformat(),
         ),
     )
     conn.commit()
-    audit_schreiben(conn, "webhook", "stoerung_angelegt", anfrage_id, "erfolg", {"code": code})
-    return 201, {
+    audit_schreiben(conn, "webhook", "stoerung_angelegt", anfrage_id, "erfolg", {"code": code, **({"widerspruch": True} if widerspruch else {})})
+    antwort: dict[str, Any] = {
         "anfrage_id": anfrage_id,
         "status": "neu",
         "prioritaet": prioritaet,
         "duplikat": False,
     }
+    if widerspruch:
+        antwort["pruefhinweis"] = PRUEFHINWEIS
+    return 201, antwort
