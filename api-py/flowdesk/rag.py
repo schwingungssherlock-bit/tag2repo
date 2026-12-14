@@ -12,6 +12,7 @@ from typing import Any
 from . import db, llm
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+MAX_CHUNKS_PRO_QUELLE = 2
 
 RAG_SYSTEM_PROMPT = (
     "Du beantwortest Fachfragen der Nordwerk Service GmbH ausschließlich anhand der nummerierten Wissensabschnitte. "
@@ -154,6 +155,14 @@ def _norm_umlaute(text: str) -> str:
     return out
 
 
+def _wortstamm(wort: str) -> str:
+    """Grober Wortstamm (Vorsilbe „ge-“ ab, 4 Zeichen), damit „gewartet“ auch „Wartung“ findet."""
+    w = _norm_umlaute(wort)
+    if len(w) >= 7 and w.startswith("ge"):
+        w = w[2:]
+    return w[:4] if len(w) >= 6 else w
+
+
 def _schluesselwort_bonus(frage: str, text: str) -> float:
     codes = re.findall(r"\b[A-Za-z]{2,4}-[A-Za-z0-9]{2,6}\b", frage)
     bonus = 0.0
@@ -165,7 +174,9 @@ def _schluesselwort_bonus(frage: str, text: str) -> float:
     stopp = {"oder", "kann", "wird", "eine", "einen", "fuer", "nach", "ueber", "beim", "sind", "muss", "was", "bedeutet"}
     woerter = [w for w in re.findall(r"[a-zäöüß0-9]{4,}", frage.lower()) if w not in stopp]
     if woerter:
-        treffer = sum(1 for w in woerter if (w in t_low or _norm_umlaute(w) in t_norm))
+        treffer = sum(
+            1 for w in woerter if (w in t_low or _norm_umlaute(w) in t_norm or _wortstamm(w) in t_norm)
+        )
         bonus += 0.25 * (treffer / len(woerter))
     return bonus
 
@@ -245,7 +256,14 @@ def wissen_suchen(
                 }
             )
     scored.sort(key=lambda x: x["score"], reverse=True)
-    return scored[:top_k]
+    # Max. 2 Chunks pro Quelle, damit ein großes Dokument nicht alle Top-k-Plätze belegt
+    je_quelle: dict[str, int] = {}
+    vielfalt: list[dict[str, Any]] = []
+    for t in scored:
+        if je_quelle.get(t["quelle"], 0) < MAX_CHUNKS_PRO_QUELLE:
+            je_quelle[t["quelle"]] = je_quelle.get(t["quelle"], 0) + 1
+            vielfalt.append(t)
+    return vielfalt[:top_k]
 
 
 def wissen_beantworten(conn: sqlite3.Connection, frage: str, *, top_k: int = 4, hybrid: bool = True) -> dict[str, Any]:
