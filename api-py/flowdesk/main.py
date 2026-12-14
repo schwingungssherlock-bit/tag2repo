@@ -88,11 +88,21 @@ def status() -> dict[str, Any]:
 
 
 @app.get("/api/anfragen")
-def anfragen_liste(flowdesk_session: str | None = Cookie(default=None)) -> list[dict[str, Any]]:
+def anfragen_liste(
+    prioritaet: str | None = None, flowdesk_session: str | None = Cookie(default=None)
+) -> list[dict[str, Any]]:
+    if prioritaet is not None and prioritaet not in triage.ERLAUBTE_PRIORITAETEN:
+        erlaubt = ", ".join(("kritisch", "hoch", "normal", "niedrig"))
+        raise HTTPException(status_code=422, detail=f"Ungültige Priorität '{prioritaet}'. Erlaubt: {erlaubt}")
     user = zugang.sitzung_pruefen(CONN, flowdesk_session)
     if user:
-        return zugang.anfragen_fuer_benutzer(CONN, user)
-    return [dict(r) for r in CONN.execute("SELECT * FROM anfragen ORDER BY erstellt_am DESC").fetchall()]
+        rows = zugang.anfragen_fuer_benutzer(CONN, user)
+        return [a for a in rows if prioritaet is None or a["prioritaet"] == prioritaet]
+    if prioritaet is not None:
+        cur = CONN.execute("SELECT * FROM anfragen WHERE prioritaet = ? ORDER BY erstellt_am DESC", (prioritaet,))
+    else:
+        cur = CONN.execute("SELECT * FROM anfragen ORDER BY erstellt_am DESC")
+    return [dict(r) for r in cur.fetchall()]
 
 
 @app.post("/api/anfragen/{anfrage_id}/sla-bewerten")
