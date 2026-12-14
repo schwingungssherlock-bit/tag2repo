@@ -1,0 +1,319 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Tag 05 · Musterlösung Advanced: Externer Wissens-Importer (`POST /api/wissen/import` → Live-RAG-Check)\n1. Starte **`make start`**, stelle Port **`8000`** im Reiter **PORTS** auf **Public** und trage deine *Forwarded Address* in **`Import-Konfig` → `flowdesk_url`** ein.\n2. **`In FlowDesk-DB importieren`** schreibt `13_stoerungscodes_klimazentrale_kz12.md` und das brandneue Demo-Gerät **`16_solarspeicher_sp900_demo.md`** (`SP-900`, Code **`SP-E09`**, 48 V DC, Ersatzteil **`NW-SP-BMS9`** 320 EUR) idempotent (ohne Duplikate!) direkt in `wissen_chunks` in **`data/flowdesk.db`**.\n3. **`Kontrolle: Live-Frage ans neue Wissen`** fragt sofort live `POST /api/wissen/fragen` (mit `X-Flowdesk-Secret`) nach `SP-E09` & `NW-SP-BMS9` ab – Beweis in 1 Sekunde! Fehler (`401` Secret, `404` Endpunkt fehlt, Port `8000` Private) landen sauber in **`Import-Fehler abgefangen`**.",
+        "height": 275,
+        "width": 1020
+      },
+      "id": "9007b171-7711-4902-b397-6690c9655887",
+      "name": "Hinweis Tag 05 Wissens-Importer Muster",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f3b9170d-f674-4053-91a4-9cb2ff1a111a",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7f5e8950-043a-564b-b788-6b1cdb07bbc5",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "047e451b-e7b7-5b49-b88b-5d32002943f4",
+              "name": "webhook_secret",
+              "value": "nordwerk-demo-webhook-secret",
+              "type": "string"
+            },
+            {
+              "id": "fba1d7dd-072b-5122-a872-137f65a01095",
+              "name": "kontroll_frage",
+              "value": "Was bedeutet Stoerungscode SP-E09 beim Solar-Speicher SP-900 und welches Ersatzteil passt?",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "abe42326-4bcd-40fb-b956-7a66eee63ec7",
+      "name": "Import-Konfig",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Import-Konfig').first().json || $input.first().json || {};\nconst flowdesk_url = String(cfg.flowdesk_url || 'http://localhost:8000').trim().replace(/\\/+$/, '');\nconst webhook_secret = String(cfg.webhook_secret || 'nordwerk-demo-webhook-secret');\nconst kontroll_frage = String(\n  cfg.kontroll_frage ||\n    'Was bedeutet Stoerungscode SP-E09 beim Solar-Speicher SP-900 und welches Ersatzteil passt?'\n).trim();\n\nconst dokumente = [\n  {\n    quelle: '13_stoerungscodes_klimazentrale_kz12.md',\n    titel: 'Stoerungscodes Klima-Zentrale KZ-12',\n    inhalt: \"# Stoerungscodes Klima-Zentrale KZ-12\\n\\nDie Klima-Zentrale KZ-12 (Beispiel-Anlage KZ-12-HA1) laeuft beim Kunden K-103 (LeineMed Praxisverbund, Hannover) unter Vertrag VTR-2025-112 (SLA Kritisch, Status: ABGELAUFEN seit 2026-09-30). Wichtig: Bei abgelaufenem Vertrag keinen kostenfreien SLA-Einsatz zusagen, sondern Teamleitung einbinden!\\n\\n## KZ-E01 - Kompressor-Ueberdruck / Hochdruck-Abschaltung\\n- Prioritaet / Kategorie: kritisch / stoerung (Ampel ROT)\\n- Pflicht-Sicherheitshinweis: Sofort-Stopp einhalten! Anlage niemals neu starten und Kaelteleitungen nicht oeffnen.\\n- Bearbeitung: Kaeltetechniker mit F-Gase-Zertifikat disponieren und Teamleitung wegen VTR-2025-112 informieren.\\n\\n## KZ-E08 - Abtausensor / Vereisung am Waermetauscher\\n- Prioritaet / Kategorie: hoch / stoerung (Ampel GELB)\\n- Erste Hilfe: Sichtpruefung von aussen, Anlage ausschalten und passiv abtauen lassen. Eis niemals mit Spachtel, Messer oder Heissluftfoehn entfernen!\\n- Ersatzteil: NW-KZ-SENS8 (Abtausensor Klima-Zentrale KZ-12, 190 EUR).\\n\\n## KZ-W03 - Luftfilter-Wechsel faellig (1.500 Betriebsstunden)\\n- Prioritaet / Kategorie: niedrig / wartung (Ampel GRUEN). Vor Terminbuchung Vertragsverlaengerung fuer VTR-2025-112 klaeren.\",\n  },\n  {\n    quelle: '16_solarspeicher_sp900_demo.md',\n    titel: 'Solar-Speicher SP-900 (Demo-Neugeraet)',\n    inhalt: \"# Solar-Speicher SP-900 (Demo-Neugeraet)\\n\\nDer Nordwerk Solar-Speicher SP-900 (48 V DC Lithium-Eisenphosphat-Speicher, Beispiel-Anlage SP-900-HH3) ist als neues Produkt beim Kunden K-101 (AlsterLogistik Kontor GmbH, Hamburg, Vertrag VTR-2026-041) im Pilotbetrieb.\\n\\n## SP-E09 - Batteriemodul-Temperatur zu hoch (> 52 C)\\n- Prioritaet / Kategorie: kritisch / stoerung (Ampel ROT)\\n- Bedeutung: Ein Batteriemodul im 48-V-DC-Solar-Speicher SP-900 ueberschreitet die sichere Betriebstemperatur von 52 C und schaltet den Lade-/Entladebetrieb sofort ab.\\n- Erste Hilfe & Pflicht-Sicherheitshinweis: Sofort den DC-Trennschalter auf AUS stellen, Raum gut lueften und Abstand halten. STRENG VERBOTEN: 48-V-DC-Batteriemodule niemals oeffnen, Speicher nicht wiederholt neu starten! Bei Rauch, Zischen oder stechendem Geruch sofort Not-Aus & 112.\\n- Ersatzteil: NW-SP-BMS9 (Batteriemanagement- & Temperatursensor-Modul SP-900, 320 EUR).\\n\\n## SP-W01 - Jaehrlicher Zell-Balancing- & Firmware-Check\\n- Prioritaet / Kategorie: niedrig / wartung (Ampel GRUEN). Kein Sicherheitsrisiko, regulaeren Jahres-Service planen.\",\n  },\n];\n\nreturn [\n  {\n    json: {\n      flowdesk_url,\n      webhook_secret,\n      kontroll_frage,\n      dokumente_anzahl: dokumente.length,\n      quellen: dokumente.map((d) => d.quelle),\n      dokumente,\n    },\n  },\n];"
+      },
+      "id": "e47c9618-0c7a-44e8-895d-7750dc05fbec",
+      "name": "Neue Handbuecher vorbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ String($json.flowdesk_url || 'http://localhost:8000').trim().replace(/\\/+$/, '') }}/api/wissen/import",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Flowdesk-Secret",
+              "value": "={{ $json.webhook_secret }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ dokumente: $json.dokumente }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "292f145a-c36c-4a80-9f96-900b9adb1dac",
+      "name": "In FlowDesk-DB importieren",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        784,
+        416
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ String($('Import-Konfig').first().json.flowdesk_url || 'http://localhost:8000').trim().replace(/\\/+$/, '') }}/api/wissen/fragen",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Flowdesk-Secret",
+              "value": "={{ $('Import-Konfig').first().json.webhook_secret }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ frage: $(\"Import-Konfig\").first().json.kontroll_frage }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "ca319925-7f5b-4914-a11c-fd88e39f3436",
+      "name": "Kontrolle: Live-Frage ans neue Wissen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1088,
+        304
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5295699d-c0ac-5fe2-88cb-3044a0191ab4",
+              "name": "status",
+              "value": "import_und_live_abruf_ok",
+              "type": "string"
+            },
+            {
+              "id": "921d61d3-c52f-542f-986b-5ed91505a9f3",
+              "name": "importierte_dokumente",
+              "value": "={{ $('In FlowDesk-DB importieren').first().json.dokumente ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "d6d02d43-e386-5b57-bfcb-4bd9c361999e",
+              "name": "importierte_chunks",
+              "value": "={{ $('In FlowDesk-DB importieren').first().json.chunks ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "9f2b1cf3-63f5-510b-8a5e-d8eff6aa8c84",
+              "name": "importierte_quellen",
+              "value": "={{ ($('In FlowDesk-DB importieren').first().json.quellen || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "6f878d3e-9607-560f-8a33-3ee0b63863a9",
+              "name": "hat_beleg",
+              "value": "={{ $json.hat_beleg ?? false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "76a4f941-eb50-5cf0-ada5-53a1eb81ea17",
+              "name": "live_antwort",
+              "value": "={{ $json.antwort || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "f7595df0-b3cd-5f9a-9b91-90b75f467f1f",
+              "name": "zitierte_quellen",
+              "value": "={{ ($json.quellen || []).map((q) => q.quelle).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "a681a069-7491-5d58-8d95-c3fa3c1087e8",
+              "name": "hinweis",
+              "value": "FlowDesk hat das neue Geraet SP-900 / SP-E09 direkt aus n8n in data/flowdesk.db gelernt!",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "ce81d686-cf3f-4ba5-8852-0f373df3f657",
+      "name": "Import & Live-Antwort pruefen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1376,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "49846975-d19b-550b-9a56-d668f8c97121",
+              "name": "status",
+              "value": "import_fehler",
+              "type": "string"
+            },
+            {
+              "id": "e9187035-5b1d-5611-b42e-5b40bdd8ba94",
+              "name": "http_fehler",
+              "value": "={{ $json.error?.message || $json.message || 'Unbekannter HTTP-Fehler beim Wissens-Import' }}",
+              "type": "string"
+            },
+            {
+              "id": "906f2daa-d37f-5315-948c-ac98a1097789",
+              "name": "hinweis",
+              "value": "401 = X-Flowdesk-Secret pruefen | 404 = POST /api/wissen/import im Codespace noch nicht ergaenzt | Verbindungsfehler = make start & Port 8000 (Public im Reiter PORTS) pruefen.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "8059be23-7638-4eec-a482-66e32d2e5efe",
+      "name": "Import-Fehler abgefangen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1088,
+        528
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Import-Konfig",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Import-Konfig": {
+      "main": [
+        [
+          {
+            "node": "Neue Handbuecher vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neue Handbuecher vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "In FlowDesk-DB importieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "In FlowDesk-DB importieren": {
+      "main": [
+        [
+          {
+            "node": "Kontrolle: Live-Frage ans neue Wissen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Import-Fehler abgefangen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kontrolle: Live-Frage ans neue Wissen": {
+      "main": [
+        [
+          {
+            "node": "Import & Live-Antwort pruefen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Import-Fehler abgefangen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "e665d2f4ef6dfe1df3aedcc12e41fc5336fa92052da18b33cacf8c59e5cb80a4"
+  }
+}
