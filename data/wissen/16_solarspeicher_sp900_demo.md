@@ -9,6 +9,5 @@ Der Nordwerk Solar-Speicher SP-900 (48 V DC Lithium-Eisenphosphat-Speicher, Beis
 - **Ersatzteil & Service:** NW-SP-BMS9 (Batteriemanagement- & Temperatursensor-Modul SP-900, **320 EUR**) im Lager reservieren und zertifizierten Speicherservice disponieren.
 
 ## SP-W01 – Jährlicher Zell-Balancing- & Firmware-Check
-- **Priorität / Kategorie:** 
-iedrig / wartung (Ampel GRÜN)
+- **Priorität / Kategorie:** niedrig / wartung (Ampel GRÜN)
 - **Bedeutung:** Reguläre Jahreswartung alle 12 Monate (Zell-Balancing prüfen, Firmware-Stand aktualisieren). Kein Sicherheitsrisiko, regulären Jahres-Service planen.
