@@ -88,22 +88,11 @@ def status() -> dict[str, Any]:
 
 
 @app.get("/api/anfragen")
-def anfragen_liste(
-    flowdesk_session: str | None = Cookie(default=None),
-    prioritaet: str | None = None,
-) -> list[dict[str, Any]]:
-    # Optionaler Filter ?prioritaet=...; ohne Parameter bleibt das Verhalten unverändert.
-    if prioritaet is not None and prioritaet not in triage.ERLAUBTE_PRIORITAETEN:
-        erlaubt = ", ".join(["kritisch", "hoch", "normal", "niedrig"])
-        raise HTTPException(status_code=422, detail=f"Ungültige Priorität '{prioritaet}'. Erlaubt: {erlaubt}.")
+def anfragen_liste(flowdesk_session: str | None = Cookie(default=None)) -> list[dict[str, Any]]:
     user = zugang.sitzung_pruefen(CONN, flowdesk_session)
     if user:
-        liste = zugang.anfragen_fuer_benutzer(CONN, user)
-    else:
-        liste = [dict(r) for r in CONN.execute("SELECT * FROM anfragen ORDER BY erstellt_am DESC").fetchall()]
-    if prioritaet is None:
-        return liste
-    return [a for a in liste if a["prioritaet"] == prioritaet]
+        return zugang.anfragen_fuer_benutzer(CONN, user)
+    return [dict(r) for r in CONN.execute("SELECT * FROM anfragen ORDER BY erstellt_am DESC").fetchall()]
 
 
 @app.post("/api/anfragen/{anfrage_id}/sla-bewerten")
@@ -168,20 +157,18 @@ def wissen_route(body: dict[str, Any], request: Request) -> dict[str, Any]:
 
 @app.post("/api/wissen/import", status_code=201)
 def wissen_import_route(
-    body: dict[str, Any], x_flowdesk_secret: str | None = Header(default=None)
+    body: dict[str, Any],
+    x_flowdesk_secret: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    """Externer Handbuch-Import (z. B. aus n8n) in wissen_chunks - geschuetzt per X-Flowdesk-Secret."""
-    if not x_flowdesk_secret or not hmac.compare_digest(x_flowdesk_secret, webhooks.webhook_secret()):
-        db.audit_schreiben(CONN, "extern", "wissen_import", "api/wissen/import", "abgelehnt_401")
-        raise HTTPException(status_code=401, detail="X-Flowdesk-Secret fehlt oder ist ungueltig")
+    expected = webhooks.webhook_secret()
+    if not expected or not hmac.compare_digest((x_flowdesk_secret or "").strip(), expected):
+        db.audit_schreiben(CONN, "extern_import", "wissen_import", "api/wissen/import", "abgelehnt_401")
+        raise HTTPException(status_code=401, detail="Ungültiges X-Flowdesk-Secret für Wissens-Import")
+    docs: Any = body["dokumente"] if "dokumente" in body else [body]
     try:
-        ergebnis = rag.wissen_importieren(CONN, body.get("dokumente"))
+        return rag.wissen_dokumente_importieren(CONN, docs)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    db.audit_schreiben(
-        CONN, "extern", "wissen_import", ",".join(ergebnis["quellen"]), "erfolg", {"chunks": ergebnis["chunks"]}
-    )
-    return ergebnis
 
 
 @app.post("/api/anfragen/{anfrage_id}/agent")

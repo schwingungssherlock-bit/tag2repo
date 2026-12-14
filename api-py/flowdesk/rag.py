@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from . import llm
+from . import db, llm
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -74,6 +74,77 @@ def wissensbasis_indexieren(
         )
     conn.commit()
     return len(eintraege)
+
+
+def wissen_dokumente_importieren(
+    conn: sqlite3.Connection,
+    dokumente: list[dict[str, Any]],
+    *,
+    chunk_groesse: int = 550,
+    ueberlappung: int = 80,
+) -> dict[str, Any]:
+    """Importiert externe Wissensdokumente idempotent (pro Quelle) in die RAG-Datenbank."""
+    if not isinstance(dokumente, list) or not dokumente:
+        raise ValueError("Liste 'dokumente' darf nicht leer sein.")
+
+    nach_quelle: dict[str, tuple[str, list[str]]] = {}
+    for idx, dok in enumerate(dokumente, 1):
+        if not isinstance(dok, dict):
+            raise ValueError(f"Dokument #{idx} muss ein JSON-Objekt sein.")
+        quelle = dok.get("quelle").strip() if isinstance(dok.get("quelle"), str) else ""
+        titel = dok.get("titel").strip() if isinstance(dok.get("titel"), str) else ""
+        raw_inhalt = dok.get("inhalt")
+        if not isinstance(raw_inhalt, str) or not raw_inhalt.strip():
+            raw_inhalt = dok.get("text")
+        inhalt = raw_inhalt.strip() if isinstance(raw_inhalt, str) else ""
+        fehlend = [
+            feld
+            for feld, wert in (("quelle", quelle), ("titel", titel), ("inhalt", inhalt))
+            if not wert
+        ]
+        if fehlend:
+            raise ValueError(f"Dokument #{idx}: Fehlende oder leere Pflichtfelder: {', '.join(fehlend)}")
+        chunks = text_chunken(inhalt, titel, chunk_groesse=chunk_groesse, ueberlappung=ueberlappung)
+        nach_quelle[quelle] = (titel, chunks)
+
+    # Basis-Wissensbasis zuerst initialisieren, falls noch leer (damit Basis-Dokumente nicht fehlen)
+    cnt = conn.execute("SELECT COUNT(*) FROM wissen_chunks").fetchone()[0]
+    if cnt == 0:
+        wissensbasis_indexieren(conn, chunk_groesse=chunk_groesse, ueberlappung=ueberlappung)
+
+    alle_chunks = [chunk for _, chunks in nach_quelle.values() for chunk in chunks]
+    vektoren = llm.embeddings_erzeugen(alle_chunks)
+
+    offset = 0
+    quellen: list[str] = []
+    gesamt_chunks = 0
+    for quelle, (titel, chunks) in nach_quelle.items():
+        doc_vektoren = vektoren[offset : offset + len(chunks)]
+        offset += len(chunks)
+        conn.execute("DELETE FROM wissen_chunks WHERE quelle = ?", (quelle,))
+        for abschnitt, (chunk, vec) in enumerate(zip(chunks, doc_vektoren), 1):
+            conn.execute(
+                "INSERT INTO wissen_chunks (quelle, titel, abschnitt, text, embedding_json) VALUES (?, ?, ?, ?, ?)",
+                (quelle, titel, abschnitt, chunk, json.dumps(vec)),
+            )
+        quellen.append(quelle)
+        gesamt_chunks += len(chunks)
+
+    conn.commit()
+    db.audit_schreiben(
+        conn,
+        "extern_import",
+        "wissen_import",
+        ",".join(quellen),
+        "ok",
+        {"dokumente": len(quellen), "chunks": gesamt_chunks},
+    )
+    return {
+        "status": "importiert",
+        "dokumente": len(quellen),
+        "chunks": gesamt_chunks,
+        "quellen": quellen,
+    }
 
 
 def _norm_umlaute(text: str) -> str:
@@ -194,10 +265,7 @@ def wissen_beantworten(conn: sqlite3.Connection, frage: str, *, top_k: int = 4, 
     text = resp["choices"][0]["message"].get("content") or ""
     return {
         "antwort": text,
-        "quellen": [
-            {"nr": i, "quelle": t["quelle"], "titel": t["titel"], "score": t["score"], "auszug": str(t.get("text", ""))[:600]}
-            for i, t in enumerate(treffer, 1)
-        ],
+        "quellen": [{"nr": i, "quelle": t["quelle"], "titel": t["titel"], "score": t["score"]} for i, t in enumerate(treffer, 1)],
         "hat_beleg": True,
     }
 
@@ -294,46 +362,3 @@ if __name__ == "__main__":
     wissensbasis_indexieren(c)
     print(json.dumps(retrieval_eval_ausfuehren(c), indent=2, ensure_ascii=False))
     c.close()
-
-
-def wissen_importieren(
-    conn: sqlite3.Connection,
-    dokumente: list[dict[str, Any]],
-    *,
-    chunk_groesse: int = 550,
-    ueberlappung: int = 80,
-) -> dict[str, Any]:
-    """Importiert externe Handbuecher idempotent: vorhandene Chunks derselben quelle werden ersetzt."""
-    if not isinstance(dokumente, list) or not dokumente:
-        raise ValueError("Feld 'dokumente' muss eine nicht-leere Liste sein")
-    if len(dokumente) > 20:
-        raise ValueError("Maximal 20 Dokumente pro Import")
-    eintraege: list[tuple[str, str, int, str]] = []
-    quellen: list[str] = []
-    for dok in dokumente:
-        if not isinstance(dok, dict):
-            raise ValueError("Jedes Dokument muss ein Objekt mit quelle, titel und inhalt sein")
-        quelle = Path(str(dok.get("quelle", "")).strip()).name
-        inhalt = str(dok.get("inhalt", "")).strip()
-        if not quelle.endswith(".md") or not inhalt:
-            raise ValueError(f"Dokument braucht 'quelle' (*.md) und 'inhalt': {quelle or '?'}")
-        if len(inhalt) > 50_000:
-            raise ValueError(f"Dokument zu gross (max. 50.000 Zeichen): {quelle}")
-        titel = str(dok.get("titel") or "").strip() or inhalt.splitlines()[0].lstrip("# ").strip()
-        if quelle not in quellen:
-            quellen.append(quelle)
-        for idx, chunk in enumerate(
-            text_chunken(inhalt, titel, chunk_groesse=chunk_groesse, ueberlappung=ueberlappung), 1
-        ):
-            eintraege.append((quelle, titel, idx, chunk))
-    vektoren = llm.embeddings_erzeugen([e[3] for e in eintraege]) if eintraege else []
-    for quelle in quellen:
-        conn.execute("DELETE FROM wissen_chunks WHERE quelle = ?", (quelle,))
-    for (quelle, titel, abschnitt, chunk), vec in zip(eintraege, vektoren):
-        conn.execute(
-            "INSERT INTO wissen_chunks (quelle, titel, abschnitt, text, embedding_json) VALUES (?, ?, ?, ?, ?)",
-            (quelle, titel, abschnitt, chunk, json.dumps(vec)),
-        )
-    conn.commit()
-    return {"ok": True, "dokumente": len(quellen), "chunks": len(eintraege), "quellen": quellen}
-
