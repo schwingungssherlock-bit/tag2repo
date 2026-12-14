@@ -225,7 +225,7 @@ def _build_chat_response(body: dict[str, Any]) -> tuple[int, dict[str, Any], dic
             return _ok_resp(model, "Dazu steht leider nichts in der Nordwerk-Wissensbasis. Bitte wende dich direkt an unser Service-Team.", prompt_tokens), {}, {}
         snippets = re.findall(r"\[(\d+)\]\s*([^\n]+)", all_user)
         cited = ", ".join(f"[{n}]" for n, _ in snippets[:2]) or "[1]"
-        first_line = snippets[0][1][:160] if snippets else "Angaben laut Nordwerk-Wissensbasis"
+        first_line = snippets[0][1][:400] if snippets else "Angaben laut Nordwerk-Wissensbasis"
         return _ok_resp(model, f"Laut Nordwerk-Wissensbasis gilt: {first_line} {cited}. (Hinweis: KI-gestützte Auskunft)", prompt_tokens), {}, {}
 
     # 8. Finale Agenten- oder Chat-Antwort
