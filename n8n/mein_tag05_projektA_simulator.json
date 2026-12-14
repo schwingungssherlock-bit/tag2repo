@@ -1,0 +1,330 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Tag 05 · Musterlösung Projekt A: Maschinen-Alarm-Einspieler (Stapel-Modus `\"alle\"` + Retry & Error Output)\n1. Starte **`make start`** im Codespace, stelle Port **`8000`** im Reiter **PORTS** auf **Public**, trage deine *Forwarded Address* in **`Simulator-Konfig` → `flowdesk_url`** ein und öffne Port **`5173`** über die Weltkugel.\n2. **`szene: \"alle\"`** liefert alle **6 Nordwerk-Maschinen-Alarme als 6 einzelne n8n-Items** (`1=NW-800/WP-E04`, `2=SMG-4/SM-12`, `3=KZ-12/KZ-E01`, `4=KD-75/KD-E02`, `5=WB-5/WB-E01`, `6=NW-800/WP-W02`) mit sauberem Minuten-Idempotency-Key (`sim-maschine-s<nr>-<YYYYMMDD-HHMM>`). Alternativ: **`\"zufall\"`** (1 zufälliger Alarm für den Takt-Trigger) oder **`\"1\"`..`\"6\"`** (einzelne Szene).\n3. **`Alarm an FlowDesk senden`** schleift automatisch alle 6 Items mit **2 Retries** (`1000 ms` Pause) & **`continueErrorOutput`** nach `data/flowdesk.db` durch: Erfolg landet in **`Alarm in SQLite gespeichert`** (und sofort im Web-UI `5173`), Ausfälle in **`Uebertragungsfehler abgefangen`**!",
+        "height": 280,
+        "width": 1000
+      },
+      "id": "cf23f10b-2cbc-487a-b116-49281f0206e3",
+      "name": "Hinweis Tag 05 Projekt A Muster",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        -240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "70770bc5-e8f3-450f-bf13-f87e7e92becb",
+      "name": "Manueller Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "16c0c9aa-b713-487f-9587-c2a4c20f05c1",
+      "name": "Takt-Trigger (alle 2 Min.)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4ed8e0f6-342b-5335-a76a-51d47c77ca69",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000/",
+              "type": "string"
+            },
+            {
+              "id": "cc81f1f6-3d80-5125-9231-c32df46d96af",
+              "name": "webhook_secret",
+              "value": "nordwerk-demo-webhook-secret",
+              "type": "string"
+            },
+            {
+              "id": "b82600fc-99e7-5790-8202-3077c16bb43c",
+              "name": "szene",
+              "value": "alle",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "43142b46-34c5-4d02-8131-5cb3bf2761fe",
+      "name": "Simulator-Konfig",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -176,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Simulator-Konfig').first().json || $input.first().json || {};\nconst flowdesk_url = String(cfg.flowdesk_url || 'http://localhost:8000').trim().replace(/\\/+$/, '');\nconst webhook_secret = String(cfg.webhook_secret || 'nordwerk-demo-webhook-secret');\n\nconst KATALOG = [\n  {\n    szene: 1,\n    maschine: 'Waermepumpe NW-800 / NW-600',\n    anlage_id: 'NW-800-HH1',\n    kunde_id: 'K-101',\n    kunde_firma: 'AlsterLogistik Kontor GmbH (Hamburg)',\n    vertrag_nummer: 'VTR-2026-041',\n    stoerungscode: 'WP-E04',\n    erwartete_prio: 'kritisch',\n    messwert: 'Vorlauf 76,4 C (Grenzwert 65 C)',\n    meldung: 'Maschinen-Alarm: Sicherheitsabschaltung wegen Uebertemperatur am Vorlauf (76,4 C) an Waermepumpe NW-800-HH1. Sensor NW-SENS-804 (145 EUR) pruefen - NICHT neu starten!',\n  },\n  {\n    szene: 2,\n    maschine: 'Smart-Meter-Gateway SMG-4',\n    anlage_id: 'SMG-4-BS2',\n    kunde_id: 'K-102',\n    kunde_firma: 'HarzWerk Metallbau KG (Braunschweig)',\n    vertrag_nummer: 'VTR-2026-089',\n    stoerungscode: 'SM-12',\n    erwartete_prio: 'hoch',\n    messwert: '0 Messpakete seit 180 Min., Status-LED blinkt orange',\n    meldung: 'Maschinen-Alarm: Smart-Meter-Gateway SMG-4-BS2 sendet seit 3 Stunden keine Messwerte (LED blinkt orange). Fernwartung ueber LAN pruefen (70 % Loesungsquote), Plombe NICHT oeffnen!',\n  },\n  {\n    szene: 3,\n    maschine: 'Klima-Zentrale KZ-12',\n    anlage_id: 'KZ-12-HA1',\n    kunde_id: 'K-103',\n    kunde_firma: 'LeineMed Praxisverbund (Hannover)',\n    vertrag_nummer: 'VTR-2025-112 (abgelaufen)',\n    stoerungscode: 'KZ-E01',\n    erwartete_prio: 'kritisch',\n    messwert: 'Kompressor-Hochdruck 29,8 bar (Grenzwert 25 bar)',\n    meldung: 'Maschinen-Alarm: Kompressor-Ueberdruck an Klima-Zentrale KZ-12-HA1 (29,8 bar) - Sofort-Stopp aktiv! Kein Neustart, Kaelteleitung geschlossen lassen. Hinweis: Vertrag VTR-2025-112 ist abgelaufen!',\n  },\n  {\n    szene: 4,\n    maschine: 'Konferenz-Display KD-75 / KD-65',\n    anlage_id: 'KD-75-HB4',\n    kunde_id: 'K-104',\n    kunde_firma: 'WeserCampus Bildung e.V. (Bremen)',\n    vertrag_nummer: 'VTR-2026-155',\n    stoerungscode: 'KD-E02',\n    erwartete_prio: 'normal',\n    messwert: 'HDMI-2 Sync-Verlust (14 Aussetzer/Min.), Firmware v4.3.1',\n    meldung: 'Maschinen-Alarm: Konferenz-Display KD-75-HB4 meldet Flackern und Sync-Verlust an HDMI-2. Erste Hilfe: kurzes Kabel an HDMI-1, 60-s-Kaltstart, Firmware v4.3.2 pruefen (Ersatzteil NW-HDMI-PRO 89 EUR).',\n  },\n  {\n    szene: 5,\n    maschine: 'Wallbox WB-3 / WB-5',\n    anlage_id: 'WB-5-HH2',\n    kunde_id: 'K-101',\n    kunde_firma: 'AlsterLogistik Kontor GmbH (Hamburg)',\n    vertrag_nummer: 'VTR-2026-041',\n    stoerungscode: 'WB-E01',\n    erwartete_prio: 'hoch',\n    messwert: 'RFID-Leser Fehler 0x04, Status-LED dauerhaft rot',\n    meldung: 'Maschinen-Alarm: Wallbox WB-5-HH2 zeigt rote Dauer-LED und blockiert RFID-Ladekarte. Erste Hilfe: 30 s abstecken, Sicherung 60 s aus/ein, 2. RFID-Karte testen (NW-WB-RFID 165 EUR). 400-V-Gehaeuse NICHT oeffnen!',\n  },\n  {\n    szene: 6,\n    maschine: 'Waermepumpe NW-800 / NW-600',\n    anlage_id: 'NW-800-HH1',\n    kunde_id: 'K-101',\n    kunde_firma: 'AlsterLogistik Kontor GmbH (Hamburg)',\n    vertrag_nummer: 'VTR-2026-041',\n    stoerungscode: 'WP-W02',\n    erwartete_prio: 'niedrig',\n    messwert: '2.512 Betriebsstunden (Wartungsschwelle 2.500 h)',\n    meldung: 'Maschinen-Alarm: Waermepumpe NW-800-HH1 hat 2.512 Betriebsstunden erreicht - regulaere Filterwartung WP-W02 faellig (kein Sicherheitsrisiko).',\n  },\n];\n\n// szene: 'alle' -> alle 6 Maschinen-Alarme als 6 einzelne n8n-Items (Stapel-Import auf 1 Klick!)\n// szene: 'zufall' (oder Legacy '0') -> 1 zufaelliger Alarm fuer den Takt-Trigger\n// szene: '1'..'6' -> genau diese eine Nordwerk-Szene\nconst rawSzene = String(cfg.szene ?? 'alle').trim().toLowerCase();\nlet ausgewaehlt = [];\nlet gewaehlterModus = 'alle';\n\nif (rawSzene === 'alle' || rawSzene === 'all' || rawSzene === '*') {\n  ausgewaehlt = KATALOG;\n  gewaehlterModus = 'alle';\n} else if (rawSzene === 'zufall' || rawSzene === 'random' || rawSzene === '0' || rawSzene === '') {\n  const idx = Math.floor(Math.random() * KATALOG.length);\n  ausgewaehlt = [KATALOG[idx]];\n  gewaehlterModus = 'zufall';\n} else {\n  const nr = Number(rawSzene);\n  if (Number.isInteger(nr) && nr >= 1 && nr <= KATALOG.length) {\n    ausgewaehlt = [KATALOG[nr - 1]];\n    gewaehlterModus = `einzeln-${nr}`;\n  } else {\n    const idx = Math.floor(Math.random() * KATALOG.length);\n    ausgewaehlt = [KATALOG[idx]];\n    gewaehlterModus = 'zufall';\n  }\n}\n\n// Minuten-Stempel verhindert Doppel-Fluten bei versehentlichem Doppelklick in derselben Minute,\n// erlaubt aber ab der naechsten Minute jederzeit einen frischen Stapel-Lauf!\nconst jetzt = new Date();\nconst pad = (n) => String(n).padStart(2, '0');\nconst minutenStempel = `${jetzt.getUTCFullYear()}${pad(jetzt.getUTCMonth() + 1)}${pad(jetzt.getUTCDate())}-${pad(jetzt.getUTCHours())}${pad(jetzt.getUTCMinutes())}`;\nconst zeitstempel = jetzt.toISOString();\n\nreturn ausgewaehlt.map((alarm) => ({\n  json: {\n    flowdesk_url,\n    webhook_secret,\n    modus: gewaehlterModus,\n    gesamt_im_stapel: ausgewaehlt.length,\n    szene_gewaehlt: alarm.szene,\n    maschine: alarm.maschine,\n    anlage_id: alarm.anlage_id,\n    kunde_id: alarm.kunde_id,\n    kunde_firma: alarm.kunde_firma,\n    vertrag_nummer: alarm.vertrag_nummer,\n    stoerungscode: alarm.stoerungscode,\n    erwartete_prio: alarm.erwartete_prio,\n    messwert: alarm.messwert,\n    meldung: alarm.meldung,\n    idempotency_key: `sim-maschine-s${alarm.szene}-${minutenStempel}`,\n    zeitstempel,\n  },\n}));"
+      },
+      "id": "f5cd4e6a-d915-4319-a7c7-ec32d6638a0e",
+      "name": "Maschinen-Signal erzeugen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.flowdesk_url.replace(/\\/+$/, '') }}/api/webhooks/stoerung",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Flowdesk-Secret",
+              "value": "={{ $json.webhook_secret }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kunde_id: $json.kunde_id, anlage_id: $json.anlage_id, stoerungscode: $json.stoerungscode, meldung: $json.meldung + \" [Messwert: \" + $json.messwert + \"]\", zeitstempel: $json.zeitstempel }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "a04fa7f7-cf38-46f3-8bf3-7e1e520f724d",
+      "name": "Alarm an FlowDesk senden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        352,
+        176
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ec154212-3f04-58e6-b0ef-febfc6625387",
+              "name": "status",
+              "value": "gespeichert",
+              "type": "string"
+            },
+            {
+              "id": "99f2b862-944c-5beb-9f74-3fc9b72edcc5",
+              "name": "szene",
+              "value": "={{ $('Maschinen-Signal erzeugen').item.json.szene_gewaehlt }}",
+              "type": "number"
+            },
+            {
+              "id": "c888eb35-ed0e-5653-9cab-518bf939e875",
+              "name": "anfrage_id",
+              "value": "={{ $json.anfrage_id || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "caeb8064-f066-5b6e-a4b3-bb0213661fac",
+              "name": "maschine",
+              "value": "={{ $('Maschinen-Signal erzeugen').item.json.maschine }}",
+              "type": "string"
+            },
+            {
+              "id": "6d8abba0-d06f-56d2-b1cb-4685e8429210",
+              "name": "anlage_id",
+              "value": "={{ $('Maschinen-Signal erzeugen').item.json.anlage_id }}",
+              "type": "string"
+            },
+            {
+              "id": "221ca5a1-4997-5416-8f93-e935837b27bc",
+              "name": "stoerungscode",
+              "value": "={{ $('Maschinen-Signal erzeugen').item.json.stoerungscode }}",
+              "type": "string"
+            },
+            {
+              "id": "68ae04f9-96b1-53e0-97a5-679dad9ed99f",
+              "name": "prioritaet",
+              "value": "={{ $json.prioritaet || $('Maschinen-Signal erzeugen').item.json.erwartete_prio }}",
+              "type": "string"
+            },
+            {
+              "id": "e8214673-bf33-533c-8cce-402ba143ea1a",
+              "name": "duplikat",
+              "value": "={{ $json.duplikat ?? false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "e74aa8e1-ac31-5ae7-866b-52c9a6b3fede",
+              "name": "hinweis",
+              "value": "Maschinen-Alarm liegt jetzt in data/flowdesk.db - schau ins FlowDesk Web-UI (Port 5173)!",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "40f4d031-3e98-425b-a780-d7962c499dc6",
+      "name": "Alarm in SQLite gespeichert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        624,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0aaf4951-bcd3-5d24-acd3-07aad7d16372",
+              "name": "status",
+              "value": "uebertragung_fehlgeschlagen",
+              "type": "string"
+            },
+            {
+              "id": "d0c195c8-e965-5c41-b889-2ea34f0e5b1f",
+              "name": "szene",
+              "value": "={{ $('Maschinen-Signal erzeugen').item.json.szene_gewaehlt }}",
+              "type": "number"
+            },
+            {
+              "id": "06ecd3f4-da07-5aee-8325-33a2f9cbcbc1",
+              "name": "maschine",
+              "value": "={{ $('Maschinen-Signal erzeugen').item.json.maschine }}",
+              "type": "string"
+            },
+            {
+              "id": "4bf48cf0-c2fe-51f4-874e-dd2a8f4f76ec",
+              "name": "stoerungscode",
+              "value": "={{ $('Maschinen-Signal erzeugen').item.json.stoerungscode }}",
+              "type": "string"
+            },
+            {
+              "id": "1287ddc8-09a5-5484-9508-3644ffec7c82",
+              "name": "http_fehler",
+              "value": "={{ $json.error?.message || $json.message || 'FlowDesk nicht erreichbar' }}",
+              "type": "string"
+            },
+            {
+              "id": "4da33f1d-287c-5f7e-bf63-69c59e6d91f2",
+              "name": "hinweis",
+              "value": "Pruefe make start, Port 8000 (Public im Reiter PORTS) und webhook_secret in Simulator-Konfig.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "138ecfbe-d11d-472f-ab37-031e5f530bdf",
+      "name": "Uebertragungsfehler abgefangen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        624,
+        288
+      ]
+    }
+  ],
+  "connections": {
+    "Manueller Start": {
+      "main": [
+        [
+          {
+            "node": "Simulator-Konfig",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Takt-Trigger (alle 2 Min.)": {
+      "main": [
+        [
+          {
+            "node": "Simulator-Konfig",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulator-Konfig": {
+      "main": [
+        [
+          {
+            "node": "Maschinen-Signal erzeugen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maschinen-Signal erzeugen": {
+      "main": [
+        [
+          {
+            "node": "Alarm an FlowDesk senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alarm an FlowDesk senden": {
+      "main": [
+        [
+          {
+            "node": "Alarm in SQLite gespeichert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Uebertragungsfehler abgefangen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "e665d2f4ef6dfe1df3aedcc12e41fc5336fa92052da18b33cacf8c59e5cb80a4"
+  }
+}

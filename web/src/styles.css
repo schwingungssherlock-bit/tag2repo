@@ -63,3 +63,13 @@ button.stop { background: #a83232; }
 
 .triage { margin-top: 10px; padding: 8px 12px; background: #f3f6fa; border-left: 4px solid #3a6ea5; font-size: 13px; }
 .triage p { margin: 6px 0; }
+
+/* Tag 05 Fortgeschritten: Anlagen-Filterleiste + Live-Zaehler */
+.anlagen-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.anlagen-filter button { padding: 4px 10px; border: 1px solid #b9c4d0; border-radius: 999px; background: #fff; color: #1f3a5f; cursor: pointer; font-size: 13px; font-weight: 600; }
+.anlagen-filter button.active { background: #1f3a5f; color: #fff; border-color: #1f3a5f; }
+.anlagen-anzahl { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: rgba(0, 0, 0, 0.08); font-size: 11px; }
+.anlagen-filter button.active .anlagen-anzahl { background: rgba(255, 255, 255, 0.25); }
+.kritisch-zaehler { margin-left: auto; font-size: 13px; font-weight: 600; color: #2e6b3a; }
+.kritisch-zaehler.alarm { color: #b3261e; }
+

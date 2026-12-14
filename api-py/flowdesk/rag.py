@@ -194,7 +194,10 @@ def wissen_beantworten(conn: sqlite3.Connection, frage: str, *, top_k: int = 4, 
     text = resp["choices"][0]["message"].get("content") or ""
     return {
         "antwort": text,
-        "quellen": [{"nr": i, "quelle": t["quelle"], "titel": t["titel"], "score": t["score"]} for i, t in enumerate(treffer, 1)],
+        "quellen": [
+            {"nr": i, "quelle": t["quelle"], "titel": t["titel"], "score": t["score"], "auszug": str(t.get("text", ""))[:600]}
+            for i, t in enumerate(treffer, 1)
+        ],
         "hat_beleg": True,
     }
 
@@ -291,3 +294,46 @@ if __name__ == "__main__":
     wissensbasis_indexieren(c)
     print(json.dumps(retrieval_eval_ausfuehren(c), indent=2, ensure_ascii=False))
     c.close()
+
+
+def wissen_importieren(
+    conn: sqlite3.Connection,
+    dokumente: list[dict[str, Any]],
+    *,
+    chunk_groesse: int = 550,
+    ueberlappung: int = 80,
+) -> dict[str, Any]:
+    """Importiert externe Handbuecher idempotent: vorhandene Chunks derselben quelle werden ersetzt."""
+    if not isinstance(dokumente, list) or not dokumente:
+        raise ValueError("Feld 'dokumente' muss eine nicht-leere Liste sein")
+    if len(dokumente) > 20:
+        raise ValueError("Maximal 20 Dokumente pro Import")
+    eintraege: list[tuple[str, str, int, str]] = []
+    quellen: list[str] = []
+    for dok in dokumente:
+        if not isinstance(dok, dict):
+            raise ValueError("Jedes Dokument muss ein Objekt mit quelle, titel und inhalt sein")
+        quelle = Path(str(dok.get("quelle", "")).strip()).name
+        inhalt = str(dok.get("inhalt", "")).strip()
+        if not quelle.endswith(".md") or not inhalt:
+            raise ValueError(f"Dokument braucht 'quelle' (*.md) und 'inhalt': {quelle or '?'}")
+        if len(inhalt) > 50_000:
+            raise ValueError(f"Dokument zu gross (max. 50.000 Zeichen): {quelle}")
+        titel = str(dok.get("titel") or "").strip() or inhalt.splitlines()[0].lstrip("# ").strip()
+        if quelle not in quellen:
+            quellen.append(quelle)
+        for idx, chunk in enumerate(
+            text_chunken(inhalt, titel, chunk_groesse=chunk_groesse, ueberlappung=ueberlappung), 1
+        ):
+            eintraege.append((quelle, titel, idx, chunk))
+    vektoren = llm.embeddings_erzeugen([e[3] for e in eintraege]) if eintraege else []
+    for quelle in quellen:
+        conn.execute("DELETE FROM wissen_chunks WHERE quelle = ?", (quelle,))
+    for (quelle, titel, abschnitt, chunk), vec in zip(eintraege, vektoren):
+        conn.execute(
+            "INSERT INTO wissen_chunks (quelle, titel, abschnitt, text, embedding_json) VALUES (?, ?, ?, ?, ?)",
+            (quelle, titel, abschnitt, chunk, json.dumps(vec)),
+        )
+    conn.commit()
+    return {"ok": True, "dokumente": len(quellen), "chunks": len(eintraege), "quellen": quellen}
+

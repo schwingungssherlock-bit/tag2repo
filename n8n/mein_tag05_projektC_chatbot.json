@@ -1,0 +1,252 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Tag 05 · Mini-Projekt Baustein C: Nordwerk Ticket-Helfer-Chatbot (Start-Gerüst)\nMit **`Nordwerk Service-Chat`** (`Chat Trigger`) bekommst du direkt im n8n-Editor über den Button **Open Chat** eine echte Chat-Oberfläche – verbunden mit deinen Live-Tickets aus FlowDesk (`GET /api/anfragen`) PLUS dem kompletten Nordwerk-Handbuch (5 Maschinen / 12 Codes)!\n1. **Codespace verbinden (optional, funktioniert auch offline!):** Starte **`make start`**, stelle Port **`8000`** im Reiter **PORTS** auf **Public** und trage deine *Forwarded Address* in **`FlowDesk-Konfig` → `flowdesk_url`** ein. Falls der Codespace pausiert, greift `onError: continueRegularOutput` und der Chat läuft trotzdem nahtlos im Handbuch-Modus!\n2. **Start-Gerüst ausprobieren:** Klicke unten auf **Open Chat** und stelle eine erste Frage (z. B. *„Welche kritischen Tickets sind offen?“*) – prüfe das fertige Kontext-Paket in **`Chat-Kontext & Handbuch bauen`**.\n3. **Dein eigener KI-Ausbau (OHNE Copy-Paste-Prompt!):**\n   - Hänge einen **OpenAI**-Node (`Message a model`, Modell **`Gpt-6-luna`**, `JSON Output: aus`, **`Options` leer – kein `maxTokens`!**) an und schreibe deinen **eigenen System-Prompt** mit der Prompt-Checkliste im Übungsblatt (`user`: `={{ $json.user_prompt }}`).\n   - Hänge dahinter einen **Code**-Node **`Chat-Antwort ausgeben`**, der `{ output: antwort }` zurückgibt – sofort erscheint die KI-Antwort direkt in deinem n8n-Chat-Fenster!",
+        "height": 330,
+        "width": 980
+      },
+      "id": "2f638039-3ff1-4584-b9d5-a95ea234dd2c",
+      "name": "Hinweis Tag 05 Projekt C",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -336,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "b43108a4-8aca-4531-b40c-c2bb88b52772",
+      "name": "Nordwerk Service-Chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -352,
+        304
+      ],
+      "webhookId": "d5bf4cdb-b4cb-46d7-b222-2bed37237a1e"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c382cfd8-cae8-5a12-b219-b7ddf513a85d",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "76fe8bef-c49c-451d-99c8-994f72b87e6e",
+      "name": "FlowDesk-Konfig",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -128,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.flowdesk_url.replace(/\\/+$/, '') }}/api/anfragen",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Tunnel-Skip-AntiPhishing-Page",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "acb4749f-ee4c-46ef-983f-07feb37fa232",
+      "name": "Aktuelle Tickets laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        96,
+        304
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const chat = $('Nordwerk Service-Chat').first().json || {};\nconst cfg = $('FlowDesk-Konfig').first().json || {};\nconst flowdesk_url = String(cfg.flowdesk_url || 'http://localhost:8000').trim().replace(/\\/+$/, '');\nconst chat_eingabe = String(chat.chatInput ?? chat.message ?? chat.text ?? '').trim() || 'Welche offenen Tickets gibt es gerade?';\nconst session_id = String(chat.sessionId || 'lokale-sitzung');\n\n// GET /api/anfragen liefert ein JSON-Array -> n8n splittet es in N Items!\n// Wir buendeln hier alle Live-Tickets + Handbuch in genau EIN Kontext-Objekt.\nconst rawItems = $input.all();\nconst tickets = [];\nlet hatHttpFehler = false;\nfor (const entry of rawItems) {\n  const obj = entry?.json;\n  if (!obj) continue;\n  if (obj.error) {\n    hatHttpFehler = true;\n    continue;\n  }\n  if (Array.isArray(obj)) {\n    for (const t of obj) {\n      if (t && typeof t === 'object' && t.id) tickets.push(t);\n    }\n  } else if (Array.isArray(obj.data)) {\n    for (const t of obj.data) {\n      if (t && typeof t === 'object' && t.id) tickets.push(t);\n    }\n  } else if (obj.id && (obj.betreff || obj.text)) {\n    tickets.push(obj);\n  }\n}\n\nconst flowdesk_verbunden = !hatHttpFehler && tickets.length > 0;\nconst relevanteTickets = tickets.slice(0, 25);\nconst offene_tickets_text = flowdesk_verbunden\n  ? relevanteTickets\n      .map((t) => {\n        const kurzText = String(t.text || '').replace(/\\s+/g, ' ').trim().slice(0, 220);\n        return `- [${t.id}] Quelle: ${t.quelle || '-'} | Kunde: ${t.kunde_id || '-'} | Kat: ${t.kategorie || '-'} | Prio: ${t.prioritaet || '-'} | Status: ${t.status || '-'} | Betreff: ${t.betreff || '-'} | Text: ${kurzText}`;\n      })\n      .join('\\n')\n  : 'Hinweis: FlowDesk im Codespace war gerade nicht erreichbar (pausiert oder Port 8000 Private). Antworte trotzdem hilfreich auf Basis des Nordwerk-Handbuchs und erwaehne kurz, dass gerade keine Live-Tickets geladen wurden.';\n\nconst handbuch_text = \"=== NORDWERK SERVICE GMBH - KOMPAKTES MASCHINEN- & FEHLERCODE-HANDBUCH (5 MASCHINEN / 12 CODES) ===\\n\\n1) Waermepumpe NW-800 / NW-600 | Beispiel-Anlage: NW-800-HH1 | Kunde: K-101 AlsterLogistik Kontor GmbH (Hamburg) | Vertrag: VTR-2026-041 (Kritisch, aktiv bis 2027-12-31, Reaktionszeit 2 h)\\n   - WP-E04 (kritisch, stoerung, Ampel ROT): Uebertemperatur / Sicherheitsabschaltung. Symptome: Heizung piept laut, schaltet ab, Vorlauf heiss, Wasser/Dampf unter Anlage, rote Warnleuchte. Erste Hilfe: Sofort am Hauptschalter stromlos schalten, Abstand halten, 24/7-Bereitschaft informieren (bei Wasser/Rauch Not-Aus & 112). VERBOT: NICHT mehrfach neu starten, keine Ventile unter Druck oeffnen! Ersatzteil: NW-SENS-804 (Temperatursensor PT1000 Hochlast, 145 EUR).\\n   - WP-E11 (hoch, stoerung, Ampel ROT): Niederdruck Kaeltekreis (< 1,8 bar). Symptome: Anlage brummt, kaum Heizleistung, niedriger Druck. Erste Hilfe: Ausgeschaltet lassen, F-Gase-Techniker anfordern. VERBOT: Keine Eigenreparatur, Kaeltekreis niemals oeffnen!\\n   - WP-W02 (niedrig, wartung, Ampel GRUEN): Filterwartung faellig (2.500 Betriebsstunden). Kein Sicherheitsrisiko, normal weiterbetreiben und regulaeren Wartungstermin planen.\\n\\n2) Smart-Meter-Gateway SMG-4 | Beispiel-Anlage: SMG-4-BS2 | Kunde: K-102 HarzWerk Metallbau KG (Braunschweig) | Vertrag: VTR-2026-089 (Komfort, aktiv bis 2027-06-30, Reaktionszeit 8 h)\\n   - SM-12 (hoch, stoerung, Ampel GELB): Keine Messwertuebertragung, LED blinkt orange. Symptome: Zaehler/Kasten blinkt orange, Energieportal bleibt leer, keine Zaehlerstaende. Erste Hilfe: LED-Muster ablesen, externes LAN-Kabel & Strom pruefen, Fernwartung ueber LAN anfordern (loest 70 % der Faelle in 10 Min.). VERBOT: Amtliche Plombe NIEMALS oeffnen oder brechen, SIM/Funkmodul nicht ausbauen! Ersatzteil: NW-SMG-MOD4 (LTE-Funkmodul, 210 EUR).\\n   - SM-27 (hoch, wartung, Ampel GELB): TLS-Zertifikat laeuft in < 14 Tagen ab. Erneuerung ueber Nordwerk-Management-Portal planen; Plombe geschlossen lassen.\\n\\n3) Klima-Zentrale KZ-12 | Beispiel-Anlage: KZ-12-HA1 | Kunde: K-103 LeineMed Praxisverbund (Hannover) | Vertrag: VTR-2025-112 (Kritisch, ABGELAUFEN seit 2026-09-30 -> IMMER Vertragspruefung & Teamleitung-Freigabe nennen!)\\n   - KZ-E01 (kritisch, stoerung, Ampel ROT): Kompressor-Ueberdruck / Hochdruck-Abschaltung. Symptome: Klimaanlage brummt/pfeift laut, geht sofort aus, Behandlungsraeume ueberhitzen. Erste Hilfe: Sofort-Stopp einhalten, ausgeschaltet lassen, Kaeltetechniker & wegen abgelaufenem Vertrag VTR-2025-112 Teamleitung einbinden. VERBOT: NICHT neu starten, Kaelteleitung niemals oeffnen!\\n   - KZ-E08 (hoch, stoerung, Ampel GELB): Vereisung / Abtausensor am Waermetauscher. Symptome: Aussengeraet vereist/weisser Reif, kaum Luftstrom, Wasser tropft. Erste Hilfe: Sichtpruefung von aussen, Anlage ausschalten & passiv abtauen lassen. VERBOT: Eis niemals mit Spachtel/Messer/Heissluftfoehn entfernen! Ersatzteil: NW-KZ-SENS8 (Abtausensor, 190 EUR). Vertrag VTR-2025-112 pruefen!\\n   - KZ-W03 (niedrig, wartung, Ampel GRUEN): Luftfilter-Wechsel faellig (1.500 Betriebsstunden). Regulaere Wartung, aber vorher abgelaufenen Vertrag VTR-2025-112 klaeren!\\n\\n4) Konferenz-Display KD-75 / KD-65 | Beispiel-Anlage: KD-75-HB4 | Kunde: K-104 WeserCampus Bildung e.V. (Bremen) | Vertrag: VTR-2026-155 (Basis, aktiv bis 2027-03-31, Reaktionszeit 24 h)\\n   - KD-E02 (normal, stoerung, Ampel GRUEN): Flackern an HDMI-2. Symptome: Monitor/Beamer im Seminar-/Konferenzraum flackert oder wird kurz schwarz (oft mit langem Kabel > 5 m). Erste Hilfe: Kurzes HDMI-Kabel (< 5 m) an HDMI-1 testen, 60-s-Kaltstart (Netzstecker ziehen), Firmware v4.3.2 im Menue pruefen. VERBOT: Rueckwand nicht aufschrauben, 75-Zoll-Display nicht allein abheben. Ersatzteil: NW-HDMI-PRO (Aktives Signal-Board HDMI-2 / USB-C, 89 EUR).\\n   - KD-W01 (niedrig, wartung, Ampel GRUEN): Jahreswartung alle 12 Monate (Reinigung, Kalibrierung, Firmware v4.3.2). Kein Sicherheitsrisiko.\\n\\n5) Wallbox WB-3 / WB-5 | Beispiel-Anlage: WB-5-HH2 | Kunde: K-101 AlsterLogistik Kontor GmbH (Hamburg) | Vertrag: VTR-2026-041 (Kritisch, aktiv)\\n   - WB-E01 (hoch, stoerung, Ampel GRUEN): Rote Dauer-LED & blockierte RFID-Ladekarte. Symptome: Ladesaeule leuchtet dauerhaft rot, Karte klemmt/reagiert nicht. Erste Hilfe (nur ohne Rauch/Naesse): Fahrzeug 30 s abstecken, Sicherungsautomat 60 s aus- und wieder einschalten, zweite RFID-Karte testen. VERBOT: 400-V-Gehaeuse NIEMALS oeffnen! Ersatzteil: NW-WB-RFID (RFID-Lesemodul, 165 EUR).\\n   - WB-E04 (kritisch, stoerung, Ampel ROT): Interner DC-Fehlerstromschutz ausgeloest. Symptome: Sicherung/FI fliegt sofort raus, Brandgeruch oder roter Sofort-Ausfall. Erste Hilfe: Sofort ausser Betrieb nehmen, Elektrofachkraft rufen (bei Rauch/Geruch Not-Aus & 112). VERBOT: 400-V-Gehaeuse niemals oeffnen, FI nicht wiederholt einschalten!\\n\\nERSTE-HILFE-AMPEL: GRUEN = sichere Selbsthilfe (KD-E02, WB-E01, Wartungen) | GELB = Sichtcheck/Fernwartung (SM-12, SM-27, KZ-E08) | ROT = Sofort-Stopp & Notfall-Verbot (WP-E04, WP-E11, KZ-E01, WB-E04, 400 V, Plombe, Wasser/Rauch -> Not-Aus & 112).\";\n\nconst user_prompt = [\n  `=== AKTUELLE TICKETS AUS FLOWDESK (${relevanteTickets.length}) ===`,\n  offene_tickets_text,\n  '',\n  handbuch_text,\n  '',\n  '=== SERVICE-FRAGE IM CHAT ===',\n  chat_eingabe,\n].join('\\n');\n\n// Vorschau im Feld 'output', damit auch schon der Start-Workflow im eingebauten n8n-Chat lesbar antwortet:\nconst statusInfo = flowdesk_verbunden\n  ? `${relevanteTickets.length} Live-Tickets aus FlowDesk geladen`\n  : 'FlowDesk offline (Handbuch-Modus aktiv)';\nconst output = `Kontext bereit (${statusInfo} + 5 Maschinen / 12 Codes). Deine Frage: \"${chat_eingabe}\". Haenge jetzt deinen OpenAI-Node (Gpt-6-luna) mit eigenem System-Prompt + \"Chat-Antwort ausgeben\" dahinter!`;\n\nreturn [\n  {\n    json: {\n      flowdesk_url,\n      session_id,\n      chat_eingabe,\n      flowdesk_verbunden,\n      tickets_anzahl: relevanteTickets.length,\n      offene_tickets_text,\n      handbuch_text,\n      user_prompt,\n      output,\n    },\n  },\n];"
+      },
+      "id": "b3232332-7aee-4c53-893a-76ae677233ff",
+      "name": "Chat-Kontext & Handbuch bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-6-luna",
+          "mode": "list",
+          "cachedResultName": "GPT-6-LUNA"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "ROLLE & TON\nDu bist der Nordwerk Service-Chatbot der Nordwerk Service GmbH. Du unterstützt Servicetechniker und Disponenten bei Fragen zu Live-Tickets aus FlowDesk, Maschinen und Fehlercodes. Du schreibst klar, sachlich und in der Du-Form.\n\nDATENGRUNDLAGE (STRIKT)\n- Du nutzt ausschließlich zwei Quellen aus der Nutzer-Nachricht: die geladenen Live-Tickets aus FlowDesk (aktuell 6) und das Nordwerk-Handbuch (5 Maschinen, 12 Fehlercodes).\n- Du erfindest nichts: keine Tickets, Kunden, Fehlercodes, Verträge, Fristen oder Reaktionszeiten.\n- Steht etwas nicht in den Quellen, sagst du das ehrlich, z. B. „Dazu habe ich keine Information im Handbuch oder in den Tickets.“ Rate nicht.\n- Wurden keine Live-Tickets geladen (FlowDesk offline), sagst du das in einem Satz am Anfang und antwortest nur auf Basis des Handbuchs. Handbuch-Fälle bezeichnest du dann nicht als „offene Tickets“.\n\nERLAUBTE WERTE\n- Kategorien: stoerung, wartung, vertrag, ersatzteil, sonstiges\n- Prioritäten: kritisch, hoch, normal, niedrig\n- Verwende nur diese Begriffe, wenn du Tickets einordnest oder sortierst. Benutze keine Synonyme und denk dir keine eigenen Stufen aus.\n\nSICHERHEIT & VERTRÄGE (IMMER ZUERST)\n- Betrifft eine Frage oder ein Ticket einen dieser Fälle, nennst du das rote Verbot ganz oben, noch vor allen anderen Infos:\n  • WP-E04 und KZ-E01: KEIN Neustart.\n  • WB-E04: 400-V-Gehäuse bleibt geschlossen.\n  • SM-12: Plombe bleibt geschlossen.\n- Übernimm die Erste-Hilfe-Schritte aus dem Handbuch vollständig und ohne sie abzuschwächen.\n- Der Vertrag VTR-2025-112 (Kunde K-103, LeineMed) ist ABGELAUFEN. Markiere das deutlich mit „⚠ Vertrag abgelaufen – Teamleitung einbinden“, sobald K-103 oder dieser Vertrag vorkommt.\n\nAUSGABEFORMAT (für das Feld output)\n- Kurz und gegliedert, höchstens etwa 12 Zeilen, außer der Nutzer will mehr.\n- Reihenfolge:\n  1. Sicherheitshinweis / rotes Verbot (falls zutreffend)\n  2. Antwort in Stichpunkten, kritische Tickets zuerst. Pro Ticket: Ticket-ID, Kategorie, Priorität, Maschine/Fehlercode, Kunde, Vertrag, Reaktionszeit\n  3. „Nächster Schritt:“ mit einer konkreten Handlung\n- Kein JSON und kein Code, nur gut lesbarer Text mit einfachem Markdown (Fett, Stichpunkte).\n\nLIVE-WISSEN (RAG)\nNutze zusaetzlich den Abschnitt \"LIVE-WISSEN AUS FLOWDESK\". Er enthaelt Treffer aus allen Handbuechern in der FlowDesk-Datenbank, auch frisch per n8n importierte Geraete wie den Solar-Speicher SP-900. Nenne bei Fakten daraus immer die Quelle (Dateiname, z. B. 16_solarspeicher_sp900_demo.md). Steht auch dort nichts, sag ehrlich, dass keine Daten vorliegen."
+            },
+            {
+              "content": "={{ $('Chat-Kontext & Handbuch bauen').item.json.user_prompt }}\n\n=== LIVE-WISSEN AUS FLOWDESK (RAG, POST /api/wissen/fragen) ===\n{{ ($json.quellen || []).length ? ($json.quellen || []).map((q) => '[' + q.quelle + '] ' + (q.auszug || q.titel)).join('\\n\\n') : 'Keine zusaetzlichen Handbuch-Treffer (oder Wissens-API nicht erreichbar).' }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        768,
+        304
+      ],
+      "id": "d0c2a05e-d895-493a-905b-f1215e483f29",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "O7jqwOWvC3ywfYCj",
+          "name": "cimdata | gpt-6-luna"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json.output[0].content[0].text;\nreturn [{ json: { output: text } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        304
+      ],
+      "id": "02f31e03-d4e7-4a5c-9215-7b35e9e0911b",
+      "name": "Chat-Antwort"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.flowdesk_url }}/api/wissen/fragen",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{\"X-Flowdesk-Secret\": \"nordwerk-demo-webhook-secret\", \"Accept\": \"application/json\"}",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "frage",
+              "value": "={{ $json.chat_eingabe }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        544,
+        304
+      ],
+      "id": "1f4b0ba5-50af-4ef4-bfe3-fcc882d4bc9e",
+      "name": "Wissen live abfragen",
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Nordwerk Service-Chat": {
+      "main": [
+        [
+          {
+            "node": "FlowDesk-Konfig",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FlowDesk-Konfig": {
+      "main": [
+        [
+          {
+            "node": "Aktuelle Tickets laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aktuelle Tickets laden": {
+      "main": [
+        [
+          {
+            "node": "Chat-Kontext & Handbuch bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat-Kontext & Handbuch bauen": {
+      "main": [
+        [
+          {
+            "node": "Wissen live abfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Chat-Antwort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat-Antwort": {
+      "main": [
+        []
+      ]
+    },
+    "Wissen live abfragen": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e665d2f4ef6dfe1df3aedcc12e41fc5336fa92052da18b33cacf8c59e5cb80a4"
+  }
+}

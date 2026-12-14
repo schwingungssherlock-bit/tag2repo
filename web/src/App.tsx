@@ -201,12 +201,35 @@ async function testFallAusfuehren(id: string, secret: string, lauf: string): Pro
   }
 }
 
+// Tag 05 Fortgeschritten: Anlagen-Filterleiste fuer die 5 Nordwerk-Maschinen
+const ANLAGEN_FILTER: { key: string; label: string }[] = [
+  { key: "", label: "Alle" },
+  { key: "NW-800", label: "NW-800" },
+  { key: "SMG-4", label: "SMG-4" },
+  { key: "KZ-12", label: "KZ-12" },
+  { key: "KD-75", label: "KD-75" },
+  { key: "WB-5", label: "WB-5" },
+];
+
+function anlageVon(a: { betreff?: string | null; text?: string | null }): string {
+  const t = `${a.betreff ?? ""} ${a.text ?? ""}`.toUpperCase();
+  if (/NW-[68]00|WP-[EW]\d/.test(t)) return "NW-800";
+  if (/SMG-4|\bSM-\d/.test(t)) return "SMG-4";
+  if (/KZ-12|KZ-[EW]\d/.test(t)) return "KZ-12";
+  if (/KD-[67]5|KD-[EW]\d/.test(t)) return "KD-75";
+  if (/WB-[35]|WB-E\d/.test(t)) return "WB-5";
+  return "";
+}
+
+const ERLEDIGT_STATUS = new Set(["erledigt", "geschlossen", "abgeschlossen"]);
+
 export function App() {
   const [tab, setTab] = useState<"anfragen" | "melden" | "chat" | "freigaben" | "testlabor">("anfragen");
   const [suche, setSuche] = useState("");
   const [meldeSuche, setMeldeSuche] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [filterPrio, setFilterPrio] = useState("");
+  const [filterAnlage, setFilterAnlage] = useState("");
   const [secret, setSecret] = useState("");
   const [meldung, setMeldung] = useState({ kunde_id: "", anlage_id: "", stoerungscode: "", meldung: "" });
   const [codeAuswahl, setCodeAuswahl] = useState("");
@@ -259,10 +282,21 @@ export function App() {
         (a) =>
           (!q || `${a.id} ${a.betreff} ${a.text}`.toLowerCase().includes(q)) &&
           (!filterStatus || a.status === filterStatus) &&
-          (!filterPrio || a.prioritaet === filterPrio),
+          (!filterPrio || a.prioritaet === filterPrio) &&
+          (!filterAnlage || anlageVon(a) === filterAnlage),
       )
       .sort((a, b) => (PRIO_RANG[a.prioritaet] ?? 9) - (PRIO_RANG[b.prioritaet] ?? 9));
-  }, [anfragen, suche, filterStatus, filterPrio]);
+  }, [anfragen, suche, filterStatus, filterPrio, filterAnlage]);
+  const kritischOffen = useMemo(
+    () =>
+      anfragen.filter(
+        (a) =>
+          a.prioritaet === "kritisch" &&
+          !ERLEDIGT_STATUS.has(String(a.status ?? "").toLowerCase()) &&
+          (!filterAnlage || anlageVon(a) === filterAnlage),
+      ).length,
+    [anfragen, filterAnlage],
+  );
   // Eigene Suche für den Tab "Störung melden": nur Suchbegriff, kein Status-/Prioritätsfilter.
   const meldeGefiltert = useMemo(() => {
     const q = meldeSuche.trim().toLowerCase();
@@ -454,6 +488,25 @@ export function App() {
                 {prioWerte.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
               <button type="button" onClick={datenLaden} disabled={laedt}>{laedt ? "Lädt…" : "Aktualisieren"}</button>
+            </div>
+            <div className="anlagen-filter" role="group" aria-label="Nach Anlage filtern">
+              {ANLAGEN_FILTER.map((f) => (
+                <button
+                  key={f.key || "alle"}
+                  type="button"
+                  className={filterAnlage === f.key ? "active" : ""}
+                  aria-pressed={filterAnlage === f.key}
+                  onClick={() => setFilterAnlage(f.key)}
+                >
+                  {f.label}{" "}
+                  <span className="anlagen-anzahl">
+                    {f.key ? anfragen.filter((a) => anlageVon(a) === f.key).length : anfragen.length}
+                  </span>
+                </button>
+              ))}
+              <span className={kritischOffen > 0 ? "kritisch-zaehler alarm" : "kritisch-zaehler"} aria-live="polite">
+                {kritischOffen} offene kritische Alarme{filterAnlage ? ` (${filterAnlage})` : ""}
+              </span>
             </div>
             <p className="status" role="status" aria-live="polite">
               {gefiltert.length} von {anfragen.length} Anfragen

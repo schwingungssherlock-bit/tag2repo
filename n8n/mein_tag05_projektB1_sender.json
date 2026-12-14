@@ -1,0 +1,449 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Tag 05 · Musterlösung Projekt B1: Nordwerk KI-Postfach-Sender (10 KI-Mails oder 6 Offline-Mails → Webhook)\n1. **Vorbereitung:** Wähle in **`OpenAI Mail-Generator (Gpt-6-luna)`** dein **cimdata OpenAI-Credential** aus und trage die Webhook-URL aus **Projekt B Muster** (`Postfach-Webhook Eingang`) in **`Postfach-Konfig` → `ziel_webhook_url`** ein.\n2. **10-Mail-Schwung live erleben:** Aktiviere **Projekt B Muster** und nutze seine **Production-URL** (`/webhook/nordwerk-postfach-eingang-muster`) – dann laufen alle **10 zufälligen KI-Mails** (6 realistisch ohne Code, 2 chaotisch mit Tippfehlern/Emotion, 2 fehlerhaft/Spam) nacheinander durch **`An Matcher-Webhook senden`** und zeigen ihr 3-Wege-Ergebnis direkt im **`Postfach-Zustellbericht`**!\n3. **Offline-Fallback:** Mit `modus: \"fest\"` in **`Postfach-Konfig`** feuern jederzeit 6 kuratierte Beispielmails ganz ohne OpenAI-Aufruf.",
+        "height": 275,
+        "width": 1040
+      },
+      "id": "dbd7a17f-087e-4469-8990-a60528ba31de",
+      "name": "Hinweis Tag 05 Projekt B1 Muster",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "32b49f6a-fe9b-491a-aa64-8f1d46ec6e1c",
+      "name": "Manueller Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "9595bc15-7683-49ee-877e-6c408f61d91e",
+      "name": "Takt-Trigger (alle 2 Min.)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "202d6992-aac4-5a35-9f83-ce0fbe82aeff",
+              "name": "ziel_webhook_url",
+              "value": "https://cimdata.app.n8n.cloud/webhook/nordwerk-postfach-eingang-muster",
+              "type": "string"
+            },
+            {
+              "id": "4bb0ad64-fcc2-5c62-af81-c5b14526b6d5",
+              "name": "modus",
+              "value": "ki",
+              "type": "string"
+            },
+            {
+              "id": "08b6cf26-8a0f-5b64-a8d0-10566b68da25",
+              "name": "anzahl_mails",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "b5017570-fe63-54b5-b17b-cfa4e565d2ce",
+              "name": "mail_mix",
+              "value": "6 realistische Nordwerk-Kundenmails ohne Fehlercode, 2 chaotische Mails mit Tippfehlern/Emotion, 2 fehlerhafte/unvollstaendige oder fremde Spam-Mails",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "faab21c4-bd9c-4904-82fa-ff315443e4fb",
+      "name": "Postfach-Konfig",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        256,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "d894ed69-411a-504f-8b34-eb122efa5b6e",
+              "leftValue": "={{ String($json.modus || '').trim().toLowerCase() }}",
+              "rightValue": "ki",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "597bd6c2-29e7-4a81-910b-b6207dc200e4",
+      "name": "KI-Modus aktiv?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        528,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Postfach-Konfig').first().json || $input.first().json || {};\nconst ziel_webhook_url = String(cfg.ziel_webhook_url || 'http://localhost:5678/webhook-test/nordwerk-postfach-eingang').trim().replace(/\\/+$/, '');\nconst modus = String(cfg.modus || 'ki').trim().toLowerCase();\nconst anzahl_mails = Math.max(1, Math.min(20, Number(cfg.anzahl_mails ?? 10) || 10));\nconst mail_mix = String(\n  cfg.mail_mix ||\n    '6 realistische Nordwerk-Kundenmails ohne Fehlercode, 2 chaotische Mails mit Tippfehlern/Emotion, 2 fehlerhafte/unvollstaendige oder fremde Spam-Mails'\n).trim();\nconst nordwerk_fakten = \"=== NORDWERK KUNDEN & MASCHINEN (FUER TESTMAIL-SIMULATION) ===\\n- K-101 AlsterLogistik Kontor GmbH (Hamburg, hausmeister@alsterlogistik.example): Waermepumpe NW-800 (Halle 1: Piepen/Uebertemperatur/Wasser oder Filterwartung) & Wallbox WB-5 (Parkdeck: rote Dauer-LED/blockierte RFID-Karte oder FI-Schutzschalter).\\n- K-102 HarzWerk Metallbau KG (Braunschweig, technik@harzwerk-metallbau.example): Smart-Meter-Gateway SMG-4 (LED blinkt orange, keine Zaehlerstaende im Energieportal, Plombe darf nicht geoeffnet werden, oder Zertifikat laeuft ab).\\n- K-103 LeineMed Praxisverbund (Hannover, praxis@leinemed-hannover.example): Klima-Zentrale KZ-12 (Vertrag VTR-2025-112 ABGELAUFEN! Kompressor brummt/pfeift & schaltet ab, oder Aussengeraet vereist, oder Filterwechsel).\\n- K-104 WeserCampus Bildung e.V. (Bremen, it-service@wesercampus.example): Konferenz-Display KD-75 / KD-65 (Flackern an HDMI-2 im Seminarraum oder jaehrliche Wartung/Firmware-Check).\\nWICHTIG: Echte Kunden nennen in ihren Mails fast NIE interne Nordwerk-Fehlercodes (wie WP-E04, SM-12, KZ-E01, KD-E02, WB-E01), sondern beschreiben Alltagssymptome!\";\nconst user_prompt_daten = [\n  `Erzeuge genau ${anzahl_mails} eingehende Testmails fuer service@nordwerk-service.example.`,\n  `Gewuenschter Mix: ${mail_mix}`,\n  `Aktuelles Datum (ISO): ${new Date().toISOString()}`,\n  '',\n  nordwerk_fakten,\n].join('\\n');\n\nreturn [\n  {\n    json: {\n      ziel_webhook_url,\n      modus,\n      anzahl_mails,\n      mail_mix,\n      nordwerk_fakten,\n      user_prompt_daten,\n      hinweis:\n        'KI-Modus aktiv! Haenge hier deinen eigenen OpenAI Mail-Generator (Gpt-6-luna, JSON Output: an, Options leer!) laut Prompt-Checkliste im Uebungsblatt an, gefolgt von KI-Mails einzeln splitten -> An Matcher-Webhook senden. Fuer einen sofortigen Offline-Test setze modus in Postfach-Konfig auf \"fest\"!',\n    },\n  },\n];"
+      },
+      "id": "1c7bcd21-b4d4-4c17-8db6-6f2e72ab6311",
+      "name": "KI-Vorlage & Hinweis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Gpt-6-luna"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "Du bist ein Testdaten-Generator fuer das eingehende Firmen-Postfach service@nordwerk-service.example der Nordwerk Service GmbH. Erzeuge einen abwechslungsreichen Schwung realistischer, chaotischer und fehlerhafter Kundenmails, damit ein nachgelagerter KI-Alarm-Matcher gruendlich getestet werden kann.\nVerbindliche Regeln:\n1. Halte die gewuenschte Anzahl (anzahl_mails) und den gewuenschten Mix (mail_mix) exakt ein: ca. 60 % mail_typ='realistisch' (echte Nordwerk-Kunden & Maschinen, Alltagssprache OHNE Fehlercodes — teils passend zu typischen Maschinen-Alarmen wie Waermepumpe Uebertemperatur, Smart-Meter orange LED, Klima Kompressor-Stopp, Display HDMI-Flackern, Wallbox rote LED, teils frische Anliegen wie Jahreswartung/Ersatzteil), ca. 20 % mail_typ='chaotisch' (gestresste Nordwerk-Kunden mit Tippfehlern, Grossbuchstaben, Emotionen, aber ohne Fehlercodes), ca. 20 % mail_typ='fehlerhaft' (Spam/Werbung, Fremdgeraete wie Gabelstapler-Akku oder Kaffeemaschine, oder fast leere/unvollstaendige Mails ohne Kunde/Maschine).\n2. Verwende ausschliesslich plausible Demo-Absender mit .example-Domains (z. B. hausmeister@alsterlogistik.example, technik@harzwerk-metallbau.example, praxis@leinemed-hannover.example, it-service@wesercampus.example, werbung@fremd-kaffee.example).\n3. Schreibe alle Mails auf Deutsch in natuerlicher Du-Form (keine formelle Anrede).\n4. Antworte AUSSCHLIESSLICH als valides JSON-Objekt mit genau dem Feld \"mails\" (Array mit exakt anzahl_mails Objekten). Jedes Objekt im Array hat genau diese 7 Felder: message_id (string), from (string), to (\"service@nordwerk-service.example\"), subject (string), body (string), received_at (ISO-8601 string), mail_typ (\"realistisch\" | \"chaotisch\" | \"fehlerhaft\").",
+              "role": "system"
+            },
+            {
+              "content": "={{ $json.user_prompt_daten }}"
+            }
+          ]
+        },
+        "simplify": false,
+        "jsonOutput": true,
+        "options": {}
+      },
+      "id": "3ef74878-dbdf-41d3-960c-d8514b96e6c9",
+      "name": "OpenAI Mail-Generator (Gpt-6-luna)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1040,
+        304
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "O7jqwOWvC3ywfYCj",
+          "name": "cimdata | gpt-6-luna"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Postfach-Konfig').first().json || {};\nconst ziel_webhook_url = String(cfg.ziel_webhook_url || 'http://localhost:5678/webhook-test/nordwerk-postfach-eingang-muster').trim().replace(/\\/+$/, '');\nconst rawItem = $input.first().json || {};\n\n// Defensiv aus nativem OpenAI-Node lesen (simplify: false, simplify: true oder v2 Responses-Format)\nconst rawContent =\n  rawItem?.choices?.[0]?.message?.content ??\n  rawItem?.message?.content ??\n  rawItem?.output?.[0]?.content?.[0]?.text ??\n  rawItem?.text ??\n  rawItem?.content ??\n  (Array.isArray(rawItem?.mails) ? rawItem : null);\n\nlet parsed = null;\nlet parseFehler = '';\nif (rawContent && typeof rawContent === 'object') {\n  parsed = rawContent;\n} else if (typeof rawContent === 'string') {\n  const bereinigt = rawContent.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim();\n  try {\n    parsed = JSON.parse(bereinigt);\n  } catch (err) {\n    parseFehler = `OpenAI-Antwort war kein gueltiges JSON: ${err.message}`;\n  }\n} else {\n  parseFehler = 'Keine auswertbare Antwort vom OpenAI Mail-Generator erhalten.';\n}\n\nlet rawMails = [];\nif (Array.isArray(parsed)) {\n  rawMails = parsed;\n} else if (parsed && typeof parsed === 'object') {\n  if (Array.isArray(parsed.mails)) rawMails = parsed.mails;\n  else if (Array.isArray(parsed.emails)) rawMails = parsed.emails;\n  else if (Array.isArray(parsed.nachrichten)) rawMails = parsed.nachrichten;\n  else if (Array.isArray(parsed.items)) rawMails = parsed.items;\n}\n\nconst now = Date.now();\nif (rawMails.length === 0) {\n  return [\n    {\n      json: {\n        ziel_webhook_url,\n        message_id: `ki-fallback-${now}`,\n        from: 'system@nordwerk-service.example',\n        to: 'service@nordwerk-service.example',\n        subject: 'Parser-Fallback: KI-Mail-Liste leer',\n        body: parseFehler || 'Das JSON enthielt kein nicht-leeres Feld \"mails\". Pruefe OpenAI-Credential und Prompt.',\n        received_at: new Date(now).toISOString(),\n        mail_typ: 'fehlerhaft',\n      },\n    },\n  ];\n}\n\nreturn rawMails.map((entry, idx) => {\n  const m = entry && typeof entry === 'object' ? entry : { body: String(entry ?? '') };\n  const nr = String(idx + 1).padStart(2, '0');\n  const typRaw = String(m.mail_typ ?? m.typ ?? m.type ?? 'realistisch').trim().toLowerCase();\n  const mail_typ = ['realistisch', 'chaotisch', 'fehlerhaft'].includes(typRaw) ? typRaw : (typRaw || 'realistisch');\n  return {\n    json: {\n      ziel_webhook_url,\n      message_id: String(m.message_id || `ki-mail-${now}-${nr}`).trim(),\n      from: String(m.from ?? m.absender ?? '').trim(),\n      to: String(m.to || 'service@nordwerk-service.example').trim(),\n      subject: String(m.subject ?? m.betreff ?? '').trim(),\n      body: String(m.body ?? m.text ?? m.nachricht ?? '').trim(),\n      received_at: String(m.received_at || new Date(now + idx * 1000).toISOString()),\n      mail_typ,\n    },\n  };\n});"
+      },
+      "id": "89d3f572-cd6c-4adb-aff9-3a3d407e53bb",
+      "name": "KI-Mails einzeln splitten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Postfach-Konfig').first().json || $input.first().json || {};\nconst ziel_webhook_url = String(cfg.ziel_webhook_url || 'http://localhost:5678/webhook-test/nordwerk-postfach-eingang').trim().replace(/\\/+$/, '');\nconst now = Date.now();\n\nconst FESTE_MAILS = [\n  {\n    mail_typ: 'realistisch',\n    from: 'hausmeister@alsterlogistik.example',\n    subject: 'Heizung in Halle 1 piept laut und hat abgeschaltet',\n    body: 'Moin Nordwerk-Team, in unserer Halle 1 in Hamburg (AlsterLogistik) piept die grosse Waermepumpe seit einer halben Stunde laut, die Vorlaufleitung ist kochend heiss und die Anlage hat sich selbst abgeschaltet. Sollen wir einfach dreimal neu starten? Gruss, Hausmeisterei',\n  },\n  {\n    mail_typ: 'realistisch',\n    from: 'technik@harzwerk-metallbau.example',\n    subject: 'Stromkasten blinkt orange - keine Zaehlerdaten im Portal',\n    body: 'Hallo zusammen, bei uns in Braunschweig (HarzWerk Metallbau) blinkt das kleine Gateway im Zaehlerschrank orange und seit heute frueh kommen null Messwerte im Energieportal an. Kann ich kurz die Plombe abmachen und die SIM-Karte rausziehen? LG Technik',\n  },\n  {\n    mail_typ: 'chaotisch',\n    from: 'praxis@leinemed-hannover.example',\n    subject: 'HILFE!!! KLIMAANLAGE PFEIFT & AUS - 31 GRAD IM WARTEZIMMER!!',\n    body: 'hallo dringnd!! bei uns in der praxis leinemed hannover brummt und pfeift die klimazentrale extrem laut und geht sofrot wieder aus!! patienten schwitzen!! wir haben doch bestimmt noch unseren 2h vertrag oder?? bitte sofort techniker schicken sonst dreh ich das ding selbst auf!!!',\n  },\n  {\n    mail_typ: 'realistisch',\n    from: 'it-service@wesercampus.example',\n    subject: 'Terminanfrage Jahreswartung Konferenz-Display Raum 204',\n    body: 'Hallo Nordwerk-Service, hier ist WeserCampus Bildung aus Bremen. Unser grosses Konferenz-Display im Raum 204 laeuft aktuell stabil, aber wir moechten fuer naechsten Monat die regulaere Jahreswartung inklusive Reinigung und Firmware-Check anfragen. Wann passt es euch?',\n  },\n  {\n    mail_typ: 'fehlerhaft',\n    from: 'lager@fremdfirma-stapler.example',\n    subject: 'Gabelstapler-Akku laedt nicht + Kaffeebohnen-Rabattaktion!',\n    body: 'Hallo, unser 24V-Gabelstapler von Linde startet nicht mehr und ausserdem bieten wir euch 30 Prozent Rabatt auf italienische Espresso-Bohnen fuer die Teekueche! Einfach sofort antworten.',\n  },\n  {\n    mail_typ: 'fehlerhaft',\n    from: 'unbekannt@freemail.example',\n    subject: 'Frage',\n    body: 'Hallo, bitte mal gucken, danke.',\n  },\n];\n\nreturn FESTE_MAILS.map((m, idx) => ({\n  json: {\n    ziel_webhook_url,\n    message_id: `fest-mail-${now}-${String(idx + 1).padStart(2, '0')}`,\n    from: m.from,\n    to: 'service@nordwerk-service.example',\n    subject: m.subject,\n    body: m.body,\n    received_at: new Date(now + idx * 1000).toISOString(),\n    mail_typ: m.mail_typ,\n  },\n}));"
+      },
+      "id": "44af6491-b57c-414a-a4dd-0f7af7f9764f",
+      "name": "Feste 6 Beispielmails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ String($json.ziel_webhook_url || $('Postfach-Konfig').first().json.ziel_webhook_url || '').trim().replace(/\\/+$/, '') }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message_id: $json.message_id, from: $json.from, to: $json.to, subject: $json.subject, body: $json.body, received_at: $json.received_at, mail_typ: $json.mail_typ }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "5125e348-bab8-447a-8da7-3bd63315ce79",
+      "name": "An Matcher-Webhook senden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1584,
+        432
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "70ccab5e-4fbb-596a-a809-9c34fd492874",
+              "name": "message_id",
+              "value": "={{ $json.message_id || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "023ad085-19bd-52f6-9a50-0f88be9411a0",
+              "name": "from",
+              "value": "={{ $json.from || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "1067bc9c-7e75-5c16-878b-1763b14541c4",
+              "name": "subject",
+              "value": "={{ $json.subject || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "6308e12d-02d2-5688-9cce-bbe041ad7586",
+              "name": "mail_typ",
+              "value": "={{ $json.mail_typ || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "f9f9b818-c07d-59d1-b3dd-f397fd8c48df",
+              "name": "matcher_status",
+              "value": "={{ $json.matcher_status || $json.aktion || 'zugestellt' }}",
+              "type": "string"
+            },
+            {
+              "id": "ee177cc3-5c2a-56dc-887c-111c81cd7887",
+              "name": "passendes_ticket_id",
+              "value": "={{ $json.passendes_ticket_id || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "70be8478-d76a-56e1-bcc3-2d2fac25651e",
+              "name": "hinweis",
+              "value": "={{ $json.hinweis || 'Antwort vom Matcher-Webhook erhalten.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "ff3ff596-cc34-4382-a8f8-8904aa74d615",
+      "name": "Postfach-Zustellbericht",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1856,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3c5a622a-5a9e-5c83-a3c1-e70986491e77",
+              "name": "status",
+              "value": "nicht_zugestellt",
+              "type": "string"
+            },
+            {
+              "id": "a1e70111-58bc-5c78-b978-755cd4677436",
+              "name": "message_id",
+              "value": "={{ $json.message_id || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "1ec15dc1-e23a-5e30-891e-3df378702c49",
+              "name": "subject",
+              "value": "={{ $json.subject || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "066eb8a4-cbaa-5bc5-95f7-db9b02004856",
+              "name": "http_fehler",
+              "value": "={{ $json.error?.message || $json.message || 'Matcher-Webhook nicht erreichbar' }}",
+              "type": "string"
+            },
+            {
+              "id": "f3d39c19-e50d-5ab9-8350-fbc55bed7947",
+              "name": "hinweis",
+              "value": "Pruefe ziel_webhook_url in Postfach-Konfig! Fuer 1 Testmail in Projekt B 'Listen for test event' (/webhook-test/...) nutzen; fuer 6 oder 10 Mails am Stueck Projekt B aktivieren und Produktions-URL (/webhook/...) eintragen.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "cbed5d7b-cec4-4825-a752-2b8869028999",
+      "name": "Webhook nicht erreichbar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1856,
+        528
+      ]
+    }
+  ],
+  "connections": {
+    "Manueller Start": {
+      "main": [
+        [
+          {
+            "node": "Postfach-Konfig",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Takt-Trigger (alle 2 Min.)": {
+      "main": [
+        [
+          {
+            "node": "Postfach-Konfig",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postfach-Konfig": {
+      "main": [
+        [
+          {
+            "node": "KI-Modus aktiv?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KI-Modus aktiv?": {
+      "main": [
+        [
+          {
+            "node": "KI-Vorlage & Hinweis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Feste 6 Beispielmails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KI-Vorlage & Hinweis": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Mail-Generator (Gpt-6-luna)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Mail-Generator (Gpt-6-luna)": {
+      "main": [
+        [
+          {
+            "node": "KI-Mails einzeln splitten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KI-Mails einzeln splitten": {
+      "main": [
+        [
+          {
+            "node": "An Matcher-Webhook senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Feste 6 Beispielmails": {
+      "main": [
+        [
+          {
+            "node": "An Matcher-Webhook senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "An Matcher-Webhook senden": {
+      "main": [
+        [
+          {
+            "node": "Postfach-Zustellbericht",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Webhook nicht erreichbar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "e665d2f4ef6dfe1df3aedcc12e41fc5336fa92052da18b33cacf8c59e5cb80a4"
+  }
+}
