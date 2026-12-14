@@ -1,0 +1,246 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Tag 05 · Musterlösung Kurz-Übung Resilienz (`mock-ausfall` → Retry + Error Output)\n1. Starte **`make start`** im Codespace, stelle Port **`8000`** im Reiter **PORTS** auf **Public** und trage deine *Forwarded Address* in **`FlowDesk-Bruecke` → `flowdesk_url`** ein.\n2. **`Instabiler Dienst`** ruft `mock-ausfall` über `/mock/v1` auf, wiederholt den Aufruf bei HTTP **`503`** automatisch (**2 Versuche**, `1000 ms` Pause) und leitet den Fehler dann ohne Absturz über Ausgang 1 in **`Fallback-Protokoll`**.\n3. **Gegenprobe:** Ändere `modell` in **`Stoerungs-Test`** auf `\"mock-modell\"` → HTTP `200`, und der Lauf landet grün in **`Erfolg`**!",
+        "height": 245,
+        "width": 840
+      },
+      "id": "57e81d90-aed0-4a62-8d2a-96ce0c32b341",
+      "name": "Hinweis Tag 05 Muster",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fcefb6eb-3e54-4782-96ce-1a18ae68f204",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "760264dd-d007-53ff-a4d6-cc20f1a9ef98",
+              "name": "flowdesk_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "d10e5144-a6a6-46d1-b268-5779487532e7",
+      "name": "FlowDesk-Bruecke",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a2611d32-186d-5cb1-8217-b7c760b275f3",
+              "name": "basis_url",
+              "value": "={{ $json.flowdesk_url.replace(/\\/+$/, '') }}/mock/v1",
+              "type": "string"
+            },
+            {
+              "id": "1cd24455-61d1-5e97-819d-abfb69768881",
+              "name": "modell",
+              "value": "mock-ausfall",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "87b27924-5c3d-4474-8fcc-ce45ea4e9b69",
+      "name": "Stoerungs-Test",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.basis_url.replace(/\\/+$/, '') }}/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer mock-key"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $json.modell, messages: [{ role: \"user\", content: \"Resilienz-Test Tag 05\" }] }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "408f5e38-e198-4364-ac1c-24f498b70b94",
+      "name": "Instabiler Dienst",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5bb22884-d91e-55d1-b12d-3cbaab40e601",
+              "name": "status",
+              "value": "ok",
+              "type": "string"
+            },
+            {
+              "id": "67750f30-f02c-5f5e-9f4a-cae230bef560",
+              "name": "modell",
+              "value": "={{ $json.model || $('Stoerungs-Test').first().json.modell }}",
+              "type": "string"
+            },
+            {
+              "id": "88cbb267-cb68-5f15-bdd3-dca27986cc9d",
+              "name": "hinweis",
+              "value": "Dienst hat erfolgreich geantwortet.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "0aae5307-7592-4932-85b1-cacee612725c",
+      "name": "Erfolg",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1008,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9d99b885-b0b7-5109-93f3-77445c20c55c",
+              "name": "status",
+              "value": "abgefangen",
+              "type": "string"
+            },
+            {
+              "id": "096c7960-bcd7-5c89-9037-b9a233b05dc1",
+              "name": "fehler_detail",
+              "value": "={{ $json.error?.message || $json.message || 'HTTP 503 - Dienst nicht erreichbar' }}",
+              "type": "string"
+            },
+            {
+              "id": "cb5c8419-f24e-5028-9103-1e70bfc8d2a4",
+              "name": "aktion",
+              "value": "Nach 2 Retries sauber abgefangen - Teamleitung benachrichtigt, kein Absturz",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "53b92289-592b-4e34-b752-65b447a86e77",
+      "name": "Fallback-Protokoll",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1008,
+        448
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "FlowDesk-Bruecke",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FlowDesk-Bruecke": {
+      "main": [
+        [
+          {
+            "node": "Stoerungs-Test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stoerungs-Test": {
+      "main": [
+        [
+          {
+            "node": "Instabiler Dienst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instabiler Dienst": {
+      "main": [
+        [
+          {
+            "node": "Erfolg",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback-Protokoll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "e665d2f4ef6dfe1df3aedcc12e41fc5336fa92052da18b33cacf8c59e5cb80a4"
+  }
+}
